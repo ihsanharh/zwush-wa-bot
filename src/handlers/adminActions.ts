@@ -556,9 +556,9 @@ export async function handleAdminAction(
             }
 
             if (typeof ctx.client.retryOrder === "function") {
-                await ctx.client.retryOrder(orderId);
+                await ctx.client.retryOrder(orderId, { silent: true });
             } else if (typeof (ctx.client as any).reprocessOrder === "function") {
-                await (ctx.client as any).reprocessOrder(orderId);
+                await (ctx.client as any).reprocessOrder(orderId, { silent: true });
             }
 
             await ctx.sendText(

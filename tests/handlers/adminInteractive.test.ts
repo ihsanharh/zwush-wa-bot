@@ -50,7 +50,7 @@ describe("Admin Interactive Buttons & Action Handlers", () => {
             mockContext,
             adminUser
         );
-        expect(mockContext.client.reprocessOrder).toHaveBeenCalledWith("ORD-12345");
+        expect(mockContext.client.reprocessOrder).toHaveBeenCalledWith("ORD-12345", { silent: true });
     });
 
     it("should complete order when admin clicks btn_admin_done_ORD-999 in group", async () => {

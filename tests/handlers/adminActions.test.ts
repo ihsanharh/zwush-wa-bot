@@ -90,7 +90,7 @@ describe("Admin Action Handlers", () => {
         );
 
         expect(handled).toBe(true);
-        expect(mockClient.reprocessOrder).toHaveBeenCalledWith("ORD-303");
+        expect(mockClient.reprocessOrder).toHaveBeenCalledWith("ORD-303", { silent: true });
         expect(sentTexts[0]).toContain("dikirim ulang");
     });
 
