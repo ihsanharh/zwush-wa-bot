@@ -64,12 +64,12 @@ describe("Admin Action Handlers", () => {
         expect(sentTexts[0]).toContain("diselesaikan");
     });
 
-    it("should handle btn_admin_reprocess by reprocessing order", async () => {
+    it("should handle btn_admin_reprocess by immediately reprocessing non-gamertag failures", async () => {
         const sentTexts: string[] = [];
         const state = new StateManager();
         const mockClient = {
             reprocessOrder: mock(async () => ({ success: true })),
-            getOrderStatus: mock(async () => ({ status: "FAILED" }))
+            getOrderStatus: mock(async () => ({ status: "FAILED", failureReason: "Connection timed out" }))
         } as any;
 
         const ctx: BotContext = {
@@ -294,5 +294,84 @@ describe("Admin Action Handlers", () => {
         const chatParam = JSON.parse(buyerBtns?.payload.interactiveMessage.nativeFlowMessage.buttons[0].buttonParamsJson);
         expect(chatParam.id).toBe("btn_start_livechat_ORD-909");
         expect(chatParam.display_text).toContain("Mulai Live Chat");
+    });
+
+    it("should ask the buyer (not admin) for a new gamertag when retrying a player-not-found order, and allow force-same retry", async () => {
+        const sentMessages: Array<{ jid: string; text: string }> = [];
+        const sentButtonsList: Array<{ jid: string; payload: any }> = [];
+        const state = new StateManager();
+        const adminJid = "628admin@s.whatsapp.net";
+        const buyerJid = "628buyer@s.whatsapp.net";
+        const groupJid = "admin@g.us";
+
+        // Simulate buyer previously exhausting 3 attempts
+        state.incrementOrderRetryAttempts("ORD-505");
+        state.incrementOrderRetryAttempts("ORD-505");
+        state.incrementOrderRetryAttempts("ORD-505");
+
+        const mockClient = {
+            getOrderStatus: mock(async () => ({
+                status: "FAILED",
+                gamertag: "TypoPlayer",
+                itemName: "Hive+ Rank",
+                platformUserId: buyerJid,
+                failureReason: "Can't find a player named TypoPlayer"
+            })),
+            retryOrder: mock(async () => ({ success: true, orderId: "ORD-505", status: "QUEUED" }))
+        } as any;
+
+        const ctx: BotContext = {
+            client: mockClient,
+            state,
+            sendText: async (jid: string, text: string) => {
+                sentMessages.push({ jid, text });
+            },
+            sendButtons: async (jid: string, payload: any) => {
+                sentButtonsList.push({ jid, payload });
+            }
+        } as any;
+
+        const handled = await handleAdminAction(groupJid, "btn_admin_reprocess_ORD-505", adminJid, true, "id", ctx);
+        expect(handled).toBe(true);
+        expect(mockClient.retryOrder).not.toHaveBeenCalled();
+
+        // Buyer is placed in AWAITING_RETRY_GAMERTAG, NOT admin
+        expect(state.getSession(buyerJid).step).toBe("AWAITING_RETRY_GAMERTAG");
+        expect(state.getRetryOrder(buyerJid)).toEqual({
+            orderId: "ORD-505",
+            itemName: "Hive+ Rank",
+            oldGamertag: "TypoPlayer",
+            attempts: 1
+        });
+        expect(state.getSession(adminJid).step).toBe("IDLE");
+
+        // Buyer received prompt text; admin group received confirmation with "Use Same Gamertag" button
+        const buyerMsg = sentMessages.find((m) => m.jid === buyerJid);
+        expect(buyerMsg?.text).toContain("TypoPlayer");
+        const groupBtn = sentButtonsList.find((b) => b.jid === groupJid);
+        expect(groupBtn).toBeDefined();
+        const sameParam = JSON.parse(groupBtn?.payload.interactiveMessage.nativeFlowMessage.buttons[0].buttonParamsJson);
+        expect(sameParam.id).toBe("btn_admin_retry_same_ORD-505");
+
+        // Admin can force retry with same gamertag if needed
+        await handleAdminAction(groupJid, "btn_admin_retry_same_ORD-505", adminJid, true, "id", ctx);
+        expect(mockClient.retryOrder).toHaveBeenCalledWith("ORD-505", { silent: true });
+
+        // Buyer AWAITING_RETRY_GAMERTAG still expires after 5-minute TTL
+        state.setRetryOrder(buyerJid, {
+            orderId: "ORD-TTL",
+            itemName: "Hive+ Rank",
+            oldGamertag: "TypoPlayer",
+            attempts: 1
+        });
+        const origNow = Date.now;
+        try {
+            const base = origNow();
+            Date.now = () => base + 300_001;
+            expect(state.getSession(buyerJid).step).toBe("IDLE");
+            expect(state.getRetryOrder(buyerJid)).toBeUndefined();
+        } finally {
+            Date.now = origNow;
+        }
     });
 });

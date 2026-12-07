@@ -689,6 +689,13 @@ export class StateManager {
     }
 
     /**
+     * Resets retry attempt counter for an order (e.g. when admin initiates a fresh buyer prompt).
+     */
+    resetOrderRetryAttempts(orderId: string): void {
+        this.orderRetryAttempts.delete(orderId);
+    }
+
+    /**
      * Sets user session into retry gamertag state.
      */
     setRetryOrder(jid: string, retry: RetryOrderInfo): void {

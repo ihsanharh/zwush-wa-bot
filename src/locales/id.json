@@ -128,6 +128,8 @@
         "actionDoneFailed": "❌ Gagal menyelesaikan pesanan *#{{orderId}}*: {{error}}",
         "actionReprocessSuccess": "🔄 Pesanan *#{{orderId}}* berhasil dikirim ulang ke antrean pengiriman The Hive oleh {{senderTag}}! ⚡",
         "actionReprocessFailed": "❌ Gagal memproses ulang pesanan *#{{orderId}}*: {{error}}\n\n👉 Klik tombol di bawah untuk mencoba kembali setelah server pulih:",
+        "actionReprocessSameButton": "🔄 Pakai Gamertag Sama",
+        "actionReprocessAskedBuyer": "📩 Pesanan *#{{orderId}}* gagal karena gamertag *{{gamertag}}* tidak ditemukan. Bot telah meminta *pembeli* (+{{phone}}) untuk mengirim gamertag baru (timeout 5 menit) oleh {{senderTag}}.",
         "actionCancelSuccess": "🚫 Pesanan *#{{orderId}}* telah dibatalkan oleh {{senderTag}}.",
         "actionCancelFailed": "❌ Gagal membatalkan pesanan *#{{orderId}}*: {{error}}",
         "buyerPaidNotice": "✅ *PEMBAYARAN DIVERIFIKASI!* 🎉\n\nPembayaran untuk pesanan *#{{orderId}}* (*{{itemName}}*) telah diverifikasi oleh Admin.\n\n⏳ Pesanan kakak sekarang langsung masuk ke antrean pengiriman The Hive Bedrock! Mohon ditunggu ya kak 🚀",

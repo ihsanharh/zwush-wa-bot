@@ -29,6 +29,8 @@ describe("Admin Interactive Buttons & Action Handlers", () => {
             adminLogger,
             client: {
                 reprocessOrder: mock(async (id: string) => ({ success: true, orderId: id })),
+                updateOrderGamertag: mock(async (id: string) => ({ success: true, orderId: id })),
+                getOrderStatus: mock(async () => ({ status: "FAILED", gamertag: "OldSteve", itemName: "Hive+", platformUserId: "buyer@s.whatsapp.net", failureReason: "" })),
                 updateOrderStatus: mock(async (id: string, status: string) => ({ success: true, orderId: id, status })),
                 markOrderPaid: mock(async (id: string) => ({ success: true, orderId: id })),
                 cancelOrder: mock(async (id: string) => ({ orderId: id, status: "CANCELLED" })),
@@ -42,7 +44,7 @@ describe("Admin Interactive Buttons & Action Handlers", () => {
         };
     });
 
-    it("should reprocess order when admin clicks btn_admin_reprocess_ORD-12345 in group", async () => {
+    it("should reprocess order when admin clicks btn_admin_reprocess_ORD-12345 in group for non-gamertag failure", async () => {
         await handleIncomingMessage(
             adminGroupJid,
             false,
@@ -51,6 +53,28 @@ describe("Admin Interactive Buttons & Action Handlers", () => {
             adminUser
         );
         expect(mockContext.client.reprocessOrder).toHaveBeenCalledWith("ORD-12345", { silent: true });
+    });
+
+    it("should ask buyer for new gamertag when admin clicks btn_admin_reprocess on player-not-found failure", async () => {
+        (mockContext.client as any).getOrderStatus = mock(async () => ({
+            status: "FAILED",
+            gamertag: "BadTag",
+            itemName: "Hive+",
+            platformUserId: "628buyer@s.whatsapp.net",
+            failureReason: "Player not found"
+        }));
+
+        await handleIncomingMessage(
+            adminGroupJid,
+            false,
+            "btn_admin_reprocess_ORD-12345",
+            mockContext,
+            adminUser
+        );
+
+        expect(mockContext.client.reprocessOrder).not.toHaveBeenCalled();
+        expect(state.getSession("628buyer@s.whatsapp.net").step).toBe("AWAITING_RETRY_GAMERTAG");
+        expect(sentTexts.some((t) => t.jid === "628buyer@s.whatsapp.net")).toBe(true);
     });
 
     it("should complete order when admin clicks btn_admin_done_ORD-999 in group", async () => {

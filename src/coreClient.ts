@@ -236,11 +236,14 @@ export class CoreClient {
     /**
      * Updates an order's gamertag and re-enqueues it for gifting.
      */
-    async updateOrderGamertag(orderId: string, gamertag: string): Promise<OrderRetryResponse> {
+    async updateOrderGamertag(orderId: string, gamertag: string, opts?: { silent?: boolean }): Promise<OrderRetryResponse> {
         const res = await fetch(`${this.baseUrl}/api/orders/${encodeURIComponent(orderId)}/update-gamertag`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ gamertag }),
+            body: JSON.stringify({
+                gamertag,
+                ...(opts?.silent !== undefined ? { silent: opts.silent } : {}),
+            }),
             signal: AbortSignal.timeout(15000)
         });
         const data = (await res.json()) as OrderRetryResponse & { message?: string };

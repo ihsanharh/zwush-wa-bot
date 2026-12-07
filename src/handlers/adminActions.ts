@@ -1,6 +1,6 @@
 import type { BotContext } from "./message";
 import { config } from "../config";
-import { formatRupiah, t, type Language } from "../i18n";
+import { formatRupiah, formatPlayerNotFoundRetry, t, type Language } from "../i18n";
 import { extractPhoneNumber } from "../utils/messageUtils";
 import { clearPosterCache } from "../poster";
 import {
@@ -16,11 +16,22 @@ import {
 import { handleAdminVoucherAction } from "./adminVouchers";
 import { handleAdminFeaturedAction } from "./adminFeatured";
 
+export function isPlayerNotFoundReason(reason?: string | null): boolean {
+    const msgLower = (reason || "").toLowerCase();
+    return (
+        msgLower.includes("can't find a player named") ||
+        msgLower.includes("cant find a player named") ||
+        msgLower.includes("player named") ||
+        msgLower.includes("player not found")
+    );
+}
+
 async function getOrderDetails(ctx: BotContext, orderId: string) {
     let buyerJid = "";
     let itemName = "Item";
     let gamertag = "-";
     let status = "";
+    let failureReason = "";
     try {
         const orderInfo = await ctx.client.getOrderStatus(orderId);
         if (orderInfo) {
@@ -28,9 +39,53 @@ async function getOrderDetails(ctx: BotContext, orderId: string) {
             itemName = orderInfo.itemName || itemName;
             gamertag = orderInfo.gamertag || gamertag;
             status = orderInfo.status || "";
+            failureReason = orderInfo.failureReason || "";
         }
     } catch {}
-    return { buyerJid, itemName, gamertag, status };
+    return { buyerJid, itemName, gamertag, status, failureReason };
+}
+
+async function checkReprocessEligibility(
+    ctx: BotContext,
+    remoteJid: string,
+    orderId: string,
+    status: string,
+    mentions?: string[]
+): Promise<boolean> {
+    const upperStatus = (status || "").toUpperCase();
+    if (upperStatus === "CANCELLED" || upperStatus === "EXPIRED") {
+        await ctx.sendText(remoteJid, t("admin.orderReprocessClosed", "id", { orderId, status }), mentions);
+        return false;
+    }
+    if (upperStatus === "SUCCESS") {
+        await ctx.sendText(remoteJid, t("admin.orderReprocessAlreadySuccess", "id", { orderId }), mentions);
+        return false;
+    }
+    if (upperStatus === "PENDING_PAYMENT") {
+        await ctx.sendText(remoteJid, t("admin.orderReprocessPendingPayment", "id", { orderId }), mentions);
+        return false;
+    }
+    return true;
+}
+
+async function executeAdminOrderRetry(
+    ctx: BotContext,
+    remoteJid: string,
+    orderId: string,
+    senderTag: string,
+    mentions?: string[]
+): Promise<void> {
+    if (typeof ctx.client.retryOrder === "function") {
+        await ctx.client.retryOrder(orderId, { silent: true });
+    } else if (typeof (ctx.client as any).reprocessOrder === "function") {
+        await (ctx.client as any).reprocessOrder(orderId, { silent: true });
+    }
+
+    await ctx.sendText(
+        remoteJid,
+        t("admin.actionReprocessSuccess", "id", { orderId, senderTag }),
+        mentions
+    );
 }
 
 async function notifyFailureWithButtons(
@@ -525,47 +580,62 @@ export async function handleAdminAction(
     if (actionId.startsWith("btn_admin_reprocess_") || actionId.startsWith("admin_reprocess_")) {
         const orderId = actionId.replace(/^(btn_)?admin_reprocess_/, "");
         try {
-            const { buyerJid, itemName, gamertag, status } = await getOrderDetails(ctx, orderId);
-            const upperStatus = (status || "").toUpperCase();
-
-            if (upperStatus === "CANCELLED" || upperStatus === "EXPIRED") {
-                await ctx.sendText(
-                    remoteJid,
-                    t("admin.orderReprocessClosed", "id", { orderId, status }),
-                    mentions
-                );
+            const { buyerJid, itemName, gamertag, status, failureReason } = await getOrderDetails(ctx, orderId);
+            if (!(await checkReprocessEligibility(ctx, remoteJid, orderId, status, mentions))) {
                 return true;
             }
 
-            if (upperStatus === "SUCCESS") {
-                await ctx.sendText(
-                    remoteJid,
-                    t("admin.orderReprocessAlreadySuccess", "id", { orderId }),
-                    mentions
-                );
+            if (isPlayerNotFoundReason(failureReason) && buyerJid) {
+                ctx.state.resetOrderRetryAttempts?.(orderId);
+                ctx.state.setRetryOrder(buyerJid, {
+                    orderId,
+                    itemName,
+                    oldGamertag: gamertag,
+                    attempts: 1
+                });
+
+                const buyerLang = ctx.state.getLanguage(buyerJid);
+                const retryText = formatPlayerNotFoundRetry(orderId, itemName, gamertag, 1, 3, buyerLang);
+                await ctx.sendText(buyerJid, retryText);
+
+                const buyerPhone = extractPhoneNumber(buyerJid) || buyerJid;
+                const adminNotice = t("admin.actionReprocessAskedBuyer", "id", {
+                    orderId,
+                    gamertag,
+                    phone: buyerPhone,
+                    senderTag
+                });
+                if (ctx.sendButtons) {
+                    await ctx.sendButtons(
+                        remoteJid,
+                        buildQuickReplyPayload(adminNotice, [
+                            { id: `btn_admin_retry_same_${orderId}`, text: t("admin.actionReprocessSameButton", "id") }
+                        ])
+                    );
+                } else {
+                    await ctx.sendText(remoteJid, adminNotice, mentions);
+                }
                 return true;
             }
 
-            if (upperStatus === "PENDING_PAYMENT") {
-                await ctx.sendText(
-                    remoteJid,
-                    t("admin.orderReprocessPendingPayment", "id", { orderId }),
-                    mentions
-                );
+            await executeAdminOrderRetry(ctx, remoteJid, orderId, senderTag, mentions);
+        } catch (err: unknown) {
+            const msg = err instanceof Error ? err.message : String(err);
+            const { buyerJid } = await getOrderDetails(ctx, orderId);
+            await notifyFailureWithButtons(ctx, remoteJid, orderId, msg, mentions, buyerJid, "admin.actionReprocessFailed");
+        }
+        return true;
+    }
+
+    // 3a. Force-Retry Order with Same Gamertag
+    if (actionId.startsWith("btn_admin_retry_same_") || actionId.startsWith("admin_retry_same_")) {
+        const orderId = actionId.replace(/^(btn_)?admin_retry_same_/, "");
+        try {
+            const { status } = await getOrderDetails(ctx, orderId);
+            if (!(await checkReprocessEligibility(ctx, remoteJid, orderId, status, mentions))) {
                 return true;
             }
-
-            if (typeof ctx.client.retryOrder === "function") {
-                await ctx.client.retryOrder(orderId, { silent: true });
-            } else if (typeof (ctx.client as any).reprocessOrder === "function") {
-                await (ctx.client as any).reprocessOrder(orderId, { silent: true });
-            }
-
-            await ctx.sendText(
-                remoteJid,
-                t("admin.actionReprocessSuccess", "id", { orderId, senderTag }),
-                mentions
-            );
+            await executeAdminOrderRetry(ctx, remoteJid, orderId, senderTag, mentions);
         } catch (err: unknown) {
             const msg = err instanceof Error ? err.message : String(err);
             const { buyerJid } = await getOrderDetails(ctx, orderId);

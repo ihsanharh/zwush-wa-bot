@@ -128,6 +128,8 @@
         "actionDoneFailed": "❌ Failed to complete order *#{{orderId}}*: {{error}}",
         "actionReprocessSuccess": "🔄 Order *#{{orderId}}* successfully requeued for Hive delivery by {{senderTag}}! ⚡",
         "actionReprocessFailed": "❌ Failed to reprocess order *#{{orderId}}*: {{error}}\n\n👉 Click the button below to retry after the server recovers:",
+        "actionReprocessSameButton": "🔄 Use Same Gamertag",
+        "actionReprocessAskedBuyer": "📩 Order *#{{orderId}}* failed because gamertag *{{gamertag}}* was not found. The bot has asked the *buyer* (+{{phone}}) to reply with a new gamertag (5-minute timeout) via {{senderTag}}.",
         "actionCancelSuccess": "🚫 Order *#{{orderId}}* has been cancelled by {{senderTag}}.",
         "actionCancelFailed": "❌ Failed to cancel order *#{{orderId}}*: {{error}}",
         "buyerPaidNotice": "✅ *PAYMENT VERIFIED!* 🎉\n\nPayment for order *#{{orderId}}* (*{{itemName}}*) has been verified by Admin.\n\n⏳ Your order is now directly queued for delivery in The Hive Bedrock! 🚀",
