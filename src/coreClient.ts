@@ -34,6 +34,20 @@ export class CoreClient {
     }
 
     /**
+     * Builds default headers with internal X-Webhook-Secret authentication.
+     */
+    private authHeaders(extra?: Record<string, string>): Record<string, string> {
+        const headers: Record<string, string> = {};
+        if (config.WEBHOOK_SECRET) {
+            headers["X-Webhook-Secret"] = config.WEBHOOK_SECRET;
+        }
+        if (extra) {
+            Object.assign(headers, extra);
+        }
+        return headers;
+    }
+
+    /**
      * Clears cached featured bundle config and image bytes.
      */
     invalidateFeaturedCache(): void {
@@ -52,6 +66,7 @@ export class CoreClient {
         for (let attempt = 1; attempt <= retries; attempt++) {
             try {
                 const res = await fetch(`${this.baseUrl}/api/catalog${query}`, {
+                    headers: this.authHeaders(),
                     signal: AbortSignal.timeout(10000)
                 });
                 if (!res.ok) {
@@ -80,7 +95,7 @@ export class CoreClient {
     ): Promise<OrderCreateResponse> {
         const res = await fetch(`${this.baseUrl}/api/orders`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: this.authHeaders({ "Content-Type": "application/json" }),
             body: JSON.stringify({
                 platform: "whatsapp",
                 platformUserId,
@@ -104,6 +119,7 @@ export class CoreClient {
      */
     async getOrderStatus(orderId: string): Promise<OrderStatusResponse["order"]> {
         const res = await fetch(`${this.baseUrl}/api/orders/${encodeURIComponent(orderId)}`, {
+            headers: this.authHeaders(),
             signal: AbortSignal.timeout(10000)
         });
         const data = (await res.json()) as OrderStatusResponse & { message?: string };
@@ -132,6 +148,7 @@ export class CoreClient {
             }
         }
         const res = await fetch(url.toString(), {
+            headers: this.authHeaders(),
             signal: AbortSignal.timeout(10000)
         });
         const data = (await res.json()) as UserOrdersResponse & { message?: string };
@@ -151,7 +168,7 @@ export class CoreClient {
     async retryOrder(orderId: string, options?: { silent?: boolean }): Promise<OrderRetryResponse & { silent?: boolean }> {
         const res = await fetch(`${this.baseUrl}/api/orders/${encodeURIComponent(orderId)}/retry`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: this.authHeaders({ "Content-Type": "application/json" }),
             body: JSON.stringify({ silent: options?.silent ?? false }),
             signal: AbortSignal.timeout(15000)
         });
@@ -177,7 +194,7 @@ export class CoreClient {
     }> {
         const res = await fetch(`${this.baseUrl}/api/orders/${encodeURIComponent(orderId)}/paid`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: this.authHeaders({ "Content-Type": "application/json" }),
             body: JSON.stringify({ silent: options?.silent ?? false }),
             signal: AbortSignal.timeout(15000)
         });
@@ -213,7 +230,7 @@ export class CoreClient {
     }> {
         const res = await fetch(`${this.baseUrl}/api/orders/${encodeURIComponent(orderId)}/cancel`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: this.authHeaders({ "Content-Type": "application/json" }),
             body: JSON.stringify({ reason, silent: options?.silent ?? false }),
             signal: AbortSignal.timeout(15000)
         });
@@ -239,7 +256,7 @@ export class CoreClient {
     async updateOrderGamertag(orderId: string, gamertag: string, opts?: { silent?: boolean }): Promise<OrderRetryResponse> {
         const res = await fetch(`${this.baseUrl}/api/orders/${encodeURIComponent(orderId)}/update-gamertag`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: this.authHeaders({ "Content-Type": "application/json" }),
             body: JSON.stringify({
                 gamertag,
                 ...(opts?.silent !== undefined ? { silent: opts.silent } : {}),
@@ -259,6 +276,7 @@ export class CoreClient {
      */
     async getOrderQrPng(orderId: string): Promise<Buffer> {
         const res = await fetch(`${this.baseUrl}/api/orders/${encodeURIComponent(orderId)}/qr.png`, {
+            headers: this.authHeaders(),
             signal: AbortSignal.timeout(10000)
         });
         if (!res.ok) {
@@ -275,7 +293,7 @@ export class CoreClient {
     async validateVoucher(code: string, itemName: string): Promise<VoucherValidationResponse> {
         const res = await fetch(`${this.baseUrl}/api/vouchers/validate`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: this.authHeaders({ "Content-Type": "application/json" }),
             body: JSON.stringify({ code, itemName }),
             signal: AbortSignal.timeout(10000)
         });
@@ -392,6 +410,7 @@ export class CoreClient {
     async getBalance(forceRefresh = false): Promise<BotBalanceResponse> {
         const url = `${this.baseUrl}/api/bot/balance${forceRefresh ? "?refresh=true" : ""}`;
         const res = await fetch(url, {
+            headers: this.authHeaders(),
             signal: AbortSignal.timeout(forceRefresh ? 90000 : 15000)
         });
         const data = (await res.json()) as BotBalanceResponse & { message?: string };
@@ -408,6 +427,7 @@ export class CoreClient {
         const query = notifyJid ? `?notifyJid=${encodeURIComponent(notifyJid)}` : "";
         const res = await fetch(`${this.baseUrl}/api/catalog/sync${query}`, {
             method: "GET",
+            headers: this.authHeaders(),
             signal: AbortSignal.timeout(10000)
         });
         const data = (await res.json()) as any;
@@ -432,7 +452,7 @@ export class CoreClient {
     }> {
         const res = await fetch(`${this.baseUrl}/api/orders/${encodeURIComponent(orderId)}/manual-complete`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: this.authHeaders({ "Content-Type": "application/json" }),
             body: JSON.stringify({ silent: options?.silent ?? false }),
             signal: AbortSignal.timeout(15000)
         });
@@ -450,7 +470,7 @@ export class CoreClient {
     async checkOrderPayment(orderId: string): Promise<OrderCheckPaymentResponse> {
         const res = await fetch(`${this.baseUrl}/api/orders/${encodeURIComponent(orderId)}/check-payment`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: this.authHeaders({ "Content-Type": "application/json" }),
             signal: AbortSignal.timeout(15000),
         });
         const data = (await res.json()) as OrderCheckPaymentResponse;
@@ -484,6 +504,7 @@ export class CoreClient {
     async getUserProfile(platformUserId: string): Promise<UserProfile> {
         const url = `${this.baseUrl}/api/users/${encodeURIComponent(platformUserId)}`;
         const res = await fetch(url, {
+            headers: this.authHeaders(),
             signal: AbortSignal.timeout(10000)
         });
         const data = (await res.json()) as UserProfileResponse;
@@ -503,7 +524,7 @@ export class CoreClient {
         const url = `${this.baseUrl}/api/users/${encodeURIComponent(platformUserId)}`;
         const res = await fetch(url, {
             method: "PUT",
-            headers: { "Content-Type": "application/json" },
+            headers: this.authHeaders({ "Content-Type": "application/json" }),
             body: JSON.stringify(data),
             signal: AbortSignal.timeout(10000)
         });
@@ -519,6 +540,7 @@ export class CoreClient {
      */
     async getAccounts(): Promise<AccountsListResponse> {
         const res = await fetch(`${this.baseUrl}/api/accounts`, {
+            headers: this.authHeaders(),
             signal: AbortSignal.timeout(10000),
         });
         const data = (await res.json()) as AccountsListResponse & { message?: string };
@@ -534,7 +556,7 @@ export class CoreClient {
     async startAccountLogin(notifyJid?: string): Promise<AccountLoginStartResponse> {
         const res = await fetch(`${this.baseUrl}/api/accounts/login`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: this.authHeaders({ "Content-Type": "application/json" }),
             body: JSON.stringify({ notifyJid }),
             signal: AbortSignal.timeout(25000),
         });
@@ -557,8 +579,8 @@ export class CoreClient {
     }> {
         const res = await fetch(`${this.baseUrl}/api/accounts/refresh-all`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
-            signal: AbortSignal.timeout(180000),
+            headers: this.authHeaders({ "Content-Type": "application/json" }),
+            signal: AbortSignal.timeout(240000),
         });
         const data = (await res.json()) as {
             success: boolean;
@@ -569,6 +591,56 @@ export class CoreClient {
         };
         if (!res.ok || !data.success) {
             throw new Error(data.message || `Failed to refresh accounts (${res.status})`);
+        }
+        return data;
+    }
+
+    /**
+     * Refreshes token balance for a single gifting account.
+     */
+    async refreshAccount(accountId: string): Promise<{
+        success: boolean;
+        account: GiftAccountItem;
+        message?: string;
+    }> {
+        const res = await fetch(`${this.baseUrl}/api/accounts/${encodeURIComponent(accountId)}/refresh`, {
+            method: "POST",
+            headers: this.authHeaders({ "Content-Type": "application/json" }),
+            signal: AbortSignal.timeout(120000),
+        });
+        const data = (await res.json()) as {
+            success: boolean;
+            account: GiftAccountItem;
+            message?: string;
+        };
+        if (!res.ok || !data.success) {
+            throw new Error(data.message || `Failed to refresh account (${res.status})`);
+        }
+        return data;
+    }
+
+    /**
+     * Removes a gifting account from zwush-core and its saved auth file.
+     */
+    async deleteAccount(accountId: string): Promise<{
+        success: boolean;
+        deletedId: string;
+        gamertag?: string;
+        message?: string;
+    }> {
+        const res = await fetch(`${this.baseUrl}/api/accounts/${encodeURIComponent(accountId)}`, {
+            method: "DELETE",
+            headers: this.authHeaders({ "Content-Type": "application/json" }),
+            signal: AbortSignal.timeout(15000),
+        });
+        const data = (await res.json()) as {
+            success: boolean;
+            deletedId: string;
+            gamertag?: string;
+            message?: string;
+        };
+        if (!res.ok || !data.success) {
+            throw new Error(data.message || `Failed to delete account (${res.status})`);
         }
         return data;
     }

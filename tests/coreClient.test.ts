@@ -285,5 +285,50 @@ describe("CoreClient", () => {
         expect(sentBody.notifyJid).toBe("admin@g.us");
         expect(login.userCode).toBe("ABCD1234");
     });
+
+    it("should send X-Webhook-Secret header on protected requests", async () => {
+        const { config } = await import("../src/config");
+        const capturedHeaders: Record<string, string>[] = [];
+        global.fetch = mock((_url, init) => {
+            capturedHeaders.push((init?.headers as Record<string, string>) || {});
+            return Promise.resolve(
+                new Response(
+                    JSON.stringify({
+                        success: true,
+                        orderId: "ORD-1",
+                        status: "QUEUED",
+                        gamertag: "Steve",
+                        itemName: "Pet",
+                        totalNominal: 10000,
+                        totalTokens: 10,
+                        totalCostumeTokens: 0,
+                        accounts: [],
+                        orders: [],
+                        bot: { gamertag: "Bot", tokens: 10, costumeTokens: 0, status: "ONLINE" },
+                        summary: {
+                            todayCompleted: 0,
+                            todayRevenue: 0,
+                            pendingPayment: 0,
+                            giftingQueue: 0,
+                            insufficientTokens: 0,
+                            discountPercent: 50,
+                            activeVouchers: 0,
+                        },
+                    }),
+                    { status: 200 }
+                )
+            );
+        }) as unknown as typeof fetch;
+
+        await client.markOrderPaid("ORD-1");
+        await client.getAccounts();
+        await client.getUserOrders("628123@s.whatsapp.net");
+        await client.getBalance();
+
+        expect(capturedHeaders.length).toBe(4);
+        for (const h of capturedHeaders) {
+            expect(h["X-Webhook-Secret"]).toBe(config.WEBHOOK_SECRET);
+        }
+    });
 });
 

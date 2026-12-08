@@ -18,7 +18,10 @@ import {
     buildOrderCancelledButtons,
     buildOrderSuccessButtons,
     buildPaymentPendingButtons,
-    buildOrderExpiredButtons
+    buildOrderExpiredButtons,
+    buildAdminAccountsListMenu,
+    buildAdminAccountDetailButtons,
+    buildAdminAccountDeleteConfirmButtons
 } from "../src/utils/interactiveBuilders";
 import type { CategoryDefinition } from "../src/utils/categories";
 import type { CatalogItem } from "../src/types";
@@ -338,5 +341,39 @@ describe("interactiveBuilders", () => {
         const payloadEn = buildOrderExpiredButtons("Order expired.", "en");
         expect(payloadEn.buttons[0]!.text).toBe("Buy Cosmetics");
         expect(payloadEn.buttons[1]!.text).toBe("Order History");
+    });
+
+    it("should build admin accounts list menu, per-account detail buttons, and delete confirm buttons", () => {
+        const acc = {
+            id: "acc-1",
+            gamertag: "wushwushz",
+            tokenBalance: 10,
+            costumeTokens: 2,
+            status: "DRAINED" as const,
+            lastUsedAt: null,
+            lastSyncedAt: null
+        };
+        const menu = buildAdminAccountsListMenu("Summary", [acc], "en");
+        expect(menu.listMessage.sections.length).toBe(2);
+        expect(menu.listMessage.sections[0]!.rows.map((r: any) => r.rowId)).toEqual([
+            "admin_account_add",
+            "admin_account_refresh_all",
+            "btn_admin_panel"
+        ]);
+        expect(menu.listMessage.sections[1]!.rows[0]!.rowId).toBe("admin_account_select_acc-1");
+        expect(menu.listMessage.sections[1]!.rows[0]!.title).toBe("wushwushz");
+
+        const detail = buildAdminAccountDetailButtons(acc, "en");
+        expect(detail.buttons.map((b) => b.id)).toEqual([
+            "admin_account_refresh_acc-1",
+            "admin_account_delete_confirm_acc-1",
+            "admin_panel_accounts"
+        ]);
+
+        const confirm = buildAdminAccountDeleteConfirmButtons(acc, "en");
+        expect(confirm.buttons.map((b) => b.id)).toEqual([
+            "admin_account_delete_acc-1",
+            "admin_account_select_acc-1"
+        ]);
     });
 });

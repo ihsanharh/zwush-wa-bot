@@ -374,4 +374,81 @@ describe("Admin Action Handlers", () => {
             Date.now = origNow;
         }
     });
+
+    it("should list accounts, select an account, refresh single account, and confirm/remove account", async () => {
+        const sentTexts: string[] = [];
+        const sentLists: any[] = [];
+        const sentButtons: any[] = [];
+        const state = new StateManager();
+
+        const acc = {
+            id: "acc-wush",
+            gamertag: "wushwushz",
+            tokenBalance: 0,
+            costumeTokens: 0,
+            status: "DRAINED" as const,
+            lastUsedAt: null,
+            lastSyncedAt: null
+        };
+
+        const mockClient = {
+            getAccounts: mock(async () => ({
+                success: true,
+                totalTokens: 12,
+                totalCostumeTokens: 5,
+                accounts: [acc]
+            })),
+            refreshAccount: mock(async () => ({
+                success: true,
+                account: { ...acc, tokenBalance: 20, status: "ACTIVE" }
+            })),
+            deleteAccount: mock(async () => ({
+                success: true,
+                deletedId: "acc-wush",
+                gamertag: "wushwushz"
+            }))
+        } as any;
+
+        const ctx: BotContext = {
+            client: mockClient,
+            state,
+            sendText: async (_jid: string, text: string) => {
+                sentTexts.push(text);
+            },
+            sendList: async (_jid: string, payload: any) => {
+                sentLists.push(payload);
+            },
+            sendButtons: async (_jid: string, payload: any) => {
+                sentButtons.push(payload);
+            }
+        } as any;
+
+        // 1. admin_panel_accounts opens interactive list when sendList is present
+        await handleAdminAction("admin@g.us", "admin_panel_accounts", "628admin@s.whatsapp.net", true, "id", ctx);
+        expect(sentLists.length).toBe(1);
+        expect(sentLists[0].listMessage.sections[1].rows[0].rowId).toBe("admin_account_select_acc-wush");
+
+        // 2. admin_account_select_ shows Refresh Account & Remove Account buttons
+        await handleAdminAction("admin@g.us", "admin_account_select_acc-wush", "628admin@s.whatsapp.net", true, "id", ctx);
+        expect(sentButtons[0].buttons.map((b: any) => b.id)).toEqual([
+            "admin_account_refresh_acc-wush",
+            "admin_account_delete_confirm_acc-wush",
+            "admin_panel_accounts"
+        ]);
+
+        // 3. admin_account_refresh_<id> refreshes only that single account
+        await handleAdminAction("admin@g.us", "admin_account_refresh_acc-wush", "628admin@s.whatsapp.net", true, "id", ctx);
+        expect(mockClient.refreshAccount).toHaveBeenCalledWith("acc-wush");
+        expect(sentButtons[1].text).toContain("20 Token");
+
+        // 4. admin_account_delete_confirm_ prompts confirmation before calling deleteAccount
+        await handleAdminAction("admin@g.us", "admin_account_delete_confirm_acc-wush", "628admin@s.whatsapp.net", true, "id", ctx);
+        expect(mockClient.deleteAccount).not.toHaveBeenCalled();
+        expect(sentButtons[2].buttons[0].id).toBe("admin_account_delete_acc-wush");
+
+        // 5. admin_account_delete_ removes account
+        await handleAdminAction("admin@g.us", "admin_account_delete_acc-wush", "628admin@s.whatsapp.net", true, "id", ctx);
+        expect(mockClient.deleteAccount).toHaveBeenCalledWith("acc-wush");
+        expect(sentButtons[3].text).toContain("wushwushz");
+    });
 });

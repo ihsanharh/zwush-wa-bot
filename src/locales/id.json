@@ -148,7 +148,19 @@
         "accountRefreshComplete": "✅ *REFRESH AKUN SELESAI!*\n• Berhasil: *{{refreshed}} akun*\n• Gagal: *{{failed}} akun*\n\n",
         "accountRefreshFailed": "❌ Gagal menyegarkan akun: {{error}}",
         "accountLoginWebhookSuccess": "✅ *AKUN GIFTING BERHASIL DITAMBAHKAN!* 🎉\n\n• Gamertag: *{{gamertag}}*\n• Sisa Token Gift: *{{tokens}} Token*\n• Token Costume: *{{costumeTokens}} Token*\n\nAkun sekarang aktif dan siap digunakan oleh sistem routing Best-Fit!",
-        "accountLoginWebhookFailed": "❌ *LOGIN AKUN MICROSOFT GAGAL*\n\nKendala: *{{error}}*"
+        "accountLoginWebhookFailed": "❌ *LOGIN AKUN MICROSOFT GAGAL*\n\nKendala: *{{error}}*",
+        "accountsListBtn": "👥 Kelola Akun",
+        "accountsSectionActions": "Aksi Cepat",
+        "accountsSectionList": "Daftar Akun (Pilih untuk Refresh / Hapus)",
+        "accountRowDesc": "{{tokens}} Gift • {{costumeTokens}} Costume ({{status}})",
+        "accountDetail": "👤 *DETAIL AKUN GIFTING*\n\n• Gamertag: *{{gamertag}}*\n• Gift Tokens: *{{tokens}} Token*\n• Costume Tokens: *{{costumeTokens}} Token*\n• Status: *{{status}}*\n\nPilih aksi untuk akun ini:",
+        "accountNotFound": "⚠️ Akun tidak ditemukan.",
+        "accountSingleRefreshStarting": "🔄 Menyegarkan saldo token untuk akun dari The Hive...",
+        "accountSingleRefreshSuccess": "✅ *REFRESH AKUN BERHASIL!*\n\n• Gamertag: *{{gamertag}}*\n• Gift Tokens: *{{tokens}} Token*\n• Costume Tokens: *{{costumeTokens}} Token*\n• Status: *{{status}}*",
+        "accountSingleRefreshFailed": "❌ Gagal menyegarkan akun: {{error}}",
+        "accountDeleteConfirm": "⚠️ *KONFIRMASI HAPUS AKUN*\n\nYakin ingin menghapus akun *{{gamertag}}* dari daftar gifting?\nFile autentikasi akun ini juga akan dihapus.",
+        "accountDeleteSuccess": "🗑️ Akun *{{gamertag}}* berhasil dihapus dari daftar gifting.",
+        "accountDeleteFailed": "❌ Gagal menghapus akun: {{error}}"
     },
     "adminVoucher": {
         "overview": "🎟️ *MANAJEMEN VOUCHER & DISKON*\n\n• Diskon Global Toko: *{{discountPercent}}%*\n• Total Voucher Aktif: *{{activeVouchers}}* voucher\n• Total Voucher Terdaftar: *{{totalVouchers}}* voucher\n\n💡 _Diskon toko diterapkan langsung ke seluruh katalog item. Voucher tambahan dapat diklaim pembeli saat konfirmasi order._\n\nSilakan pilih menu manajemen voucher di bawah:",
@@ -345,6 +357,10 @@
         "accountsRefreshAll": "🔄 Refresh Semua",
         "accountsManage": "👥 Akun Gifting",
         "accountsRetryLogin": "➕ Coba Login Lagi",
+        "accountRefreshOne": "🔄 Refresh Akun",
+        "accountRemove": "🗑️ Hapus Akun",
+        "accountRemoveConfirm": "✅ Ya, Hapus",
+        "accountBackToList": "⬅️ Daftar Akun",
         "featuredBuyNow": "Beli Sekarang"
     },
     "interactive": {

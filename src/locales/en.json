@@ -148,7 +148,19 @@
         "accountRefreshComplete": "✅ *ACCOUNT REFRESH COMPLETE!*\n• Refreshed: *{{refreshed}} account(s)*\n• Failed: *{{failed}} account(s)*\n\n",
         "accountRefreshFailed": "❌ Failed to refresh accounts: {{error}}",
         "accountLoginWebhookSuccess": "✅ *GIFTING ACCOUNT LINKED!* 🎉\n\n• Gamertag: *{{gamertag}}*\n• Gift Tokens: *{{tokens}} Token(s)*\n• Costume Tokens: *{{costumeTokens}} Token(s)*\n\nThe account is now active in the Best-Fit routing pool!",
-        "accountLoginWebhookFailed": "❌ *MICROSOFT ACCOUNT LOGIN FAILED*\n\nReason: *{{error}}*"
+        "accountLoginWebhookFailed": "❌ *MICROSOFT ACCOUNT LOGIN FAILED*\n\nReason: *{{error}}*",
+        "accountsListBtn": "👥 Manage Accounts",
+        "accountsSectionActions": "Quick Actions",
+        "accountsSectionList": "Accounts (Select to Refresh / Remove)",
+        "accountRowDesc": "{{tokens}} Gift • {{costumeTokens}} Costume ({{status}})",
+        "accountDetail": "👤 *GIFTING ACCOUNT DETAILS*\n\n• Gamertag: *{{gamertag}}*\n• Gift Tokens: *{{tokens}} Token(s)*\n• Costume Tokens: *{{costumeTokens}} Token(s)*\n• Status: *{{status}}*\n\nChoose an action for this account:",
+        "accountNotFound": "⚠️ Account not found.",
+        "accountSingleRefreshStarting": "🔄 Refreshing token balance for this account from The Hive...",
+        "accountSingleRefreshSuccess": "✅ *ACCOUNT REFRESHED!*\n\n• Gamertag: *{{gamertag}}*\n• Gift Tokens: *{{tokens}} Token(s)*\n• Costume Tokens: *{{costumeTokens}} Token(s)*\n• Status: *{{status}}*",
+        "accountSingleRefreshFailed": "❌ Failed to refresh account: {{error}}",
+        "accountDeleteConfirm": "⚠️ *CONFIRM ACCOUNT REMOVAL*\n\nAre you sure you want to remove *{{gamertag}}* from gifting accounts?\nIts saved auth file will also be deleted.",
+        "accountDeleteSuccess": "🗑️ Account *{{gamertag}}* has been removed from gifting accounts.",
+        "accountDeleteFailed": "❌ Failed to remove account: {{error}}"
     },
     "adminVoucher": {
         "overview": "🎟️ *VOUCHER & DISCOUNT MANAGEMENT*\n\n• Global Store Discount: *{{discountPercent}}%*\n• Active Vouchers: *{{activeVouchers}}* vouchers\n• Total Registered Vouchers: *{{totalVouchers}}* vouchers\n\n💡 _Store discount applies directly to all catalog items. Extra vouchers can be claimed by buyers during order confirmation._\n\nPlease choose a voucher management option below:",
@@ -345,6 +357,10 @@
         "accountsRefreshAll": "🔄 Refresh All",
         "accountsManage": "👥 Gift Accounts",
         "accountsRetryLogin": "➕ Try Login Again",
+        "accountRefreshOne": "🔄 Refresh Account",
+        "accountRemove": "🗑️ Remove Account",
+        "accountRemoveConfirm": "✅ Yes, Remove",
+        "accountBackToList": "⬅️ Accounts List",
         "featuredBuyNow": "Buy Now"
     },
     "interactive": {

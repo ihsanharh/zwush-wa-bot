@@ -2,7 +2,7 @@ import { proto } from "zapo-js";
 import { formatRupiah, formatCurrency, formatStatusBadge, t, SUPPORTED_CURRENCIES, type Language } from "../i18n";
 import { config } from "../config";
 import type { CategoryDefinition } from "./categories";
-import type { CatalogItem, FeaturedBundleConfig, OrderInfo, PaginationInfo, VoucherItem } from "../types";
+import type { CatalogItem, FeaturedBundleConfig, GiftAccountItem, OrderInfo, PaginationInfo, VoucherItem } from "../types";
 
 /**
  * Generic helper to construct interactive native flow quick reply messages.
@@ -557,6 +557,106 @@ export function buildAdminAccountsButtons(
         { id: "btn_admin_panel", text: t("buttons.adminPanel", lang) }
     ];
     return buildQuickReplyPayload(accountsText, buttons);
+}
+
+/**
+ * Builds Admin Accounts interactive List Menu with quick actions and per-account selection rows.
+ */
+export function buildAdminAccountsListMenu(
+    accountsText: string,
+    accounts: GiftAccountItem[],
+    lang: Language = "id"
+): { listMessage: any } {
+    const sections: Array<{
+        title: string;
+        rows: Array<{ rowId: string; title: string; description: string }>;
+    }> = [
+        {
+            title: t("admin.accountsSectionActions", lang),
+            rows: [
+                {
+                    rowId: "admin_account_add",
+                    title: t("buttons.accountsAdd", lang),
+                    description: ""
+                },
+                {
+                    rowId: "admin_account_refresh_all",
+                    title: t("buttons.accountsRefreshAll", lang),
+                    description: ""
+                },
+                {
+                    rowId: "btn_admin_panel",
+                    title: t("buttons.adminPanel", lang),
+                    description: ""
+                }
+            ]
+        }
+    ];
+
+    const listTitle = t("admin.accountsSectionList", lang);
+    for (let i = 0; i < accounts.length; i += 10) {
+        const chunk = accounts.slice(i, i + 10);
+        sections.push({
+            title: accounts.length > 10 ? `${listTitle} (${i + 1}-${i + chunk.length})` : listTitle,
+            rows: chunk.map((acc) => ({
+                rowId: `admin_account_select_${acc.id}`,
+                title: acc.gamertag,
+                description: t("admin.accountRowDesc", lang, {
+                    tokens: acc.tokenBalance,
+                    costumeTokens: acc.costumeTokens ?? 0,
+                    status: acc.status
+                })
+            }))
+        });
+    }
+
+    return {
+        listMessage: {
+            title: t("admin.accountsListBtn", lang),
+            description: accountsText,
+            buttonText: t("admin.accountsListBtn", lang),
+            footerText: t("interactive.footerAdminControl", lang),
+            listType: proto.Message.ListMessage.ListType.SINGLE_SELECT,
+            sections
+        }
+    };
+}
+
+/**
+ * Builds per-account quick-reply action buttons (Refresh Account, Remove Account, Accounts List).
+ */
+export function buildAdminAccountDetailButtons(
+    acc: GiftAccountItem,
+    lang: Language = "id",
+    customText?: string
+) {
+    const body =
+        customText ||
+        t("admin.accountDetail", lang, {
+            gamertag: acc.gamertag,
+            tokens: acc.tokenBalance,
+            costumeTokens: acc.costumeTokens ?? 0,
+            status: acc.status
+        });
+    return buildQuickReplyPayload(body, [
+        { id: `admin_account_refresh_${acc.id}`, text: t("buttons.accountRefreshOne", lang) },
+        { id: `admin_account_delete_confirm_${acc.id}`, text: t("buttons.accountRemove", lang) },
+        { id: "admin_panel_accounts", text: t("buttons.accountBackToList", lang) }
+    ]);
+}
+
+/**
+ * Builds confirmation buttons before deleting a gifting account.
+ */
+export function buildAdminAccountDeleteConfirmButtons(
+    acc: GiftAccountItem,
+    lang: Language = "id"
+) {
+    const body = t("admin.accountDeleteConfirm", lang, { gamertag: acc.gamertag });
+    return buildQuickReplyPayload(body, [
+        { id: `admin_account_delete_${acc.id}`, text: t("buttons.accountRemoveConfirm", lang) },
+        { id: `admin_account_select_${acc.id}`, text: t("buttons.cancelOrder", lang) }
+    ]);
 }
 
 /**

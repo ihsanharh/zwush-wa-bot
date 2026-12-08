@@ -5,6 +5,9 @@ import { extractPhoneNumber } from "../utils/messageUtils";
 import { clearPosterCache } from "../poster";
 import {
     buildAdminAccountsButtons,
+    buildAdminAccountsListMenu,
+    buildAdminAccountDetailButtons,
+    buildAdminAccountDeleteConfirmButtons,
     buildAdminBalanceButtons,
     buildAdminMaintenanceButtons,
     buildAdminOrderFailureButtons,
@@ -270,6 +273,23 @@ export async function handleAdminAction(
         return true;
     }
 
+    async function sendAccountsMenu(accountsText: string, accounts: any[]): Promise<void> {
+        if (accounts.length > 0 && ctx.sendList) {
+            try {
+                await ctx.sendList(remoteJid, buildAdminAccountsListMenu(accountsText, accounts, _userLang));
+                return;
+            } catch (err) {
+                console.warn("[adminAction] Failed to send accounts list menu, falling back to buttons:", err);
+            }
+        }
+        const payload = buildAdminAccountsButtons(accountsText, _userLang);
+        if (ctx.sendButtons) {
+            await ctx.sendButtons(remoteJid, payload);
+        } else {
+            await ctx.sendText(remoteJid, accountsText, mentions);
+        }
+    }
+
     // 0.15 Admin Panel: Gift Accounts Management
     if (actionId === "admin_panel_accounts") {
         try {
@@ -294,12 +314,7 @@ export async function handleAdminAction(
                 });
             }
 
-            const payload = buildAdminAccountsButtons(text.trim(), _userLang);
-            if (ctx.sendButtons) {
-                await ctx.sendButtons(remoteJid, payload);
-            } else {
-                await ctx.sendText(remoteJid, text.trim(), mentions);
-            }
+            await sendAccountsMenu(text.trim(), res.accounts);
         } catch (err: unknown) {
             const errMsg = err instanceof Error ? err.message : String(err);
             await ctx.sendText(remoteJid, t("admin.accountsLoadFailed", _userLang, { error: errMsg }), mentions);
@@ -340,15 +355,102 @@ export async function handleAdminAction(
                     status: acc.status
                 });
             });
-            const payload = buildAdminAccountsButtons(text.trim(), _userLang);
-            if (ctx.sendButtons) {
-                await ctx.sendButtons(remoteJid, payload);
-            } else {
-                await ctx.sendText(remoteJid, text.trim(), mentions);
-            }
+            await sendAccountsMenu(text.trim(), res.accounts);
         } catch (err: unknown) {
             const errMsg = err instanceof Error ? err.message : String(err);
             await ctx.sendText(remoteJid, t("admin.accountRefreshFailed", _userLang, { error: errMsg }), mentions);
+        }
+        return true;
+    }
+
+    if (actionId.startsWith("admin_account_select_")) {
+        const accountId = actionId.replace("admin_account_select_", "");
+        try {
+            const res = await ctx.client.getAccounts();
+            const acc = res.accounts.find((a) => a.id === accountId);
+            if (!acc) {
+                await ctx.sendText(remoteJid, t("admin.accountNotFound", _userLang), mentions);
+                return true;
+            }
+            const payload = buildAdminAccountDetailButtons(acc, _userLang);
+            if (ctx.sendButtons) {
+                await ctx.sendButtons(remoteJid, payload);
+            } else {
+                await ctx.sendText(remoteJid, payload.text, mentions);
+            }
+        } catch (err: unknown) {
+            const errMsg = err instanceof Error ? err.message : String(err);
+            await ctx.sendText(remoteJid, t("admin.accountsLoadFailed", _userLang, { error: errMsg }), mentions);
+        }
+        return true;
+    }
+
+    if (actionId.startsWith("admin_account_refresh_") && actionId !== "admin_account_refresh_all") {
+        const accountId = actionId.replace("admin_account_refresh_", "");
+        await ctx.sendText(remoteJid, t("admin.accountSingleRefreshStarting", _userLang), mentions);
+        try {
+            const res = await ctx.client.refreshAccount(accountId);
+            const acc = res.account;
+            const successText = t("admin.accountSingleRefreshSuccess", _userLang, {
+                gamertag: acc.gamertag,
+                tokens: acc.tokenBalance,
+                costumeTokens: acc.costumeTokens ?? 0,
+                status: acc.status
+            });
+            const payload = buildAdminAccountDetailButtons(acc, _userLang, successText);
+            if (ctx.sendButtons) {
+                await ctx.sendButtons(remoteJid, payload);
+            } else {
+                await ctx.sendText(remoteJid, successText, mentions);
+            }
+        } catch (err: unknown) {
+            const errMsg = err instanceof Error ? err.message : String(err);
+            await ctx.sendText(remoteJid, t("admin.accountSingleRefreshFailed", _userLang, { error: errMsg }), mentions);
+        }
+        return true;
+    }
+
+    if (actionId.startsWith("admin_account_delete_confirm_")) {
+        const accountId = actionId.replace("admin_account_delete_confirm_", "");
+        try {
+            const res = await ctx.client.getAccounts();
+            const acc = res.accounts.find((a) => a.id === accountId);
+            if (!acc) {
+                await ctx.sendText(remoteJid, t("admin.accountNotFound", _userLang), mentions);
+                return true;
+            }
+            const payload = buildAdminAccountDeleteConfirmButtons(acc, _userLang);
+            if (ctx.sendButtons) {
+                await ctx.sendButtons(remoteJid, payload);
+            } else {
+                await ctx.sendText(remoteJid, payload.text, mentions);
+            }
+        } catch (err: unknown) {
+            const errMsg = err instanceof Error ? err.message : String(err);
+            await ctx.sendText(remoteJid, t("admin.accountsLoadFailed", _userLang, { error: errMsg }), mentions);
+        }
+        return true;
+    }
+
+    if (actionId.startsWith("admin_account_delete_")) {
+        const accountId = actionId.replace("admin_account_delete_", "");
+        try {
+            const res = await ctx.client.deleteAccount(accountId);
+            const successText = t("admin.accountDeleteSuccess", _userLang, {
+                gamertag: res.gamertag || accountId
+            });
+            const payload = buildQuickReplyPayload(successText, [
+                { id: "admin_panel_accounts", text: t("buttons.accountBackToList", _userLang) },
+                { id: "btn_admin_panel", text: t("buttons.adminPanel", _userLang) }
+            ]);
+            if (ctx.sendButtons) {
+                await ctx.sendButtons(remoteJid, payload);
+            } else {
+                await ctx.sendText(remoteJid, successText, mentions);
+            }
+        } catch (err: unknown) {
+            const errMsg = err instanceof Error ? err.message : String(err);
+            await ctx.sendText(remoteJid, t("admin.accountDeleteFailed", _userLang, { error: errMsg }), mentions);
         }
         return true;
     }
