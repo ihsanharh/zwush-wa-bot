@@ -38,7 +38,7 @@ describe("Webhook Server", () => {
         expect(sentMessages[0]?.text).toContain("BERHASIL DIKIRIM");
     });
 
-    it("should dispatch interactive quick-reply buttons (Beli Lagi & Riwayat Pesanan) on SUCCESS when sender.sendButtons is provided", async () => {
+    it("should send plain text status receipt on SUCCESS even when sender.sendButtons is provided", async () => {
         const sentButtons: Array<{ jid: string; payload: any }> = [];
         const sentMessages: Array<{ jid: string; text: string }> = [];
         const mockSender = {
@@ -55,7 +55,7 @@ describe("Webhook Server", () => {
         });
 
         const payload = {
-            orderId: "ord_success_btns",
+            orderId: "ord_success_plain",
             platform: "whatsapp",
             platformUserId: "628999999999@s.whatsapp.net",
             gamertag: "Viosca",
@@ -71,13 +71,10 @@ describe("Webhook Server", () => {
         });
 
         expect(res.status).toBe(200);
-        expect(sentButtons.length).toBe(1);
-        expect(sentMessages.length).toBe(0);
-        expect(sentButtons[0]?.jid).toBe("628999999999@s.whatsapp.net");
-        expect(sentButtons[0]?.payload.text).toContain("BERHASIL DIKIRIM");
-        expect(sentButtons[0]?.payload.buttons.map((b: any) => b.id)).toEqual(["btn_buy_again_Viosca", "btn_history"]);
-        expect(sentButtons[0]?.payload.buttons[0].text).toBe("Beli Lagi");
-        expect(sentButtons[0]?.payload.buttons[1].text).toBe("Riwayat Pesanan");
+        expect(sentMessages.length).toBe(1);
+        expect(sentButtons.length).toBe(0);
+        expect(sentMessages[0]?.jid).toBe("628999999999@s.whatsapp.net");
+        expect(sentMessages[0]?.text).toContain("BERHASIL DIKIRIM");
     });
 
     it("should notify customer when order has expired", async () => {
@@ -106,47 +103,11 @@ describe("Webhook Server", () => {
 
         expect(sentMessages.length).toBe(1);
         expect(sentMessages[0]?.text).toContain("KEDALUWARSA");
+        expect(sentMessages[0]?.text).toContain("zwush.store");
     });
 
-    it("should dispatch interactive quick-reply buttons (Beli Kosmetik & Riwayat Pesanan) on EXPIRED when sender.sendButtons is provided", async () => {
-        const sentButtons: Array<{ jid: string; payload: any }> = [];
-        const mockSender = {
-            sendMessage: mock(async () => {}),
-            sendButtons: mock(async (jid: string, payload: any) => {
-                sentButtons.push({ jid, payload });
-            })
-        };
-
-        const app = createWebhookApp({
-            sender: mockSender
-        });
-
-        const res = await app.request("/webhook/order-update", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                orderId: "ord_exp_btns",
-                platform: "whatsapp",
-                platformUserId: "628111111111@s.whatsapp.net",
-                gamertag: "Notch",
-                itemName: "Ultimate Rank",
-                status: "EXPIRED",
-                message: "Payment window expired"
-            })
-        });
-
-        expect(res.status).toBe(200);
-        expect(sentButtons.length).toBe(1);
-        expect(sentButtons[0]?.jid).toBe("628111111111@s.whatsapp.net");
-        expect(sentButtons[0]?.payload.text).toContain("KEDALUWARSA");
-        expect(sentButtons[0]?.payload.buttons.map((b: any) => b.id)).toEqual(["btn_start_buying", "btn_history"]);
-        expect(sentButtons[0]?.payload.buttons[0].text).toBe("Beli Kosmetik");
-        expect(sentButtons[0]?.payload.buttons[1].text).toBe("Riwayat Pesanan");
-    });
-
-    it("should delete buyer QR message and notify buyer when status is QUEUED", async () => {
+    it("should notify buyer in plain text when status is QUEUED", async () => {
         const sentMessages: Array<{ jid: string; text: string }> = [];
-        const deletedKeys: Array<{ jid: string; key: any }> = [];
 
         const mockSender = {
             sendMessage: mock(async (jid: string, text: string) => {
@@ -154,13 +115,8 @@ describe("Webhook Server", () => {
             })
         };
 
-        const mockQrDeleter = mock(async (jid: string, key: any) => {
-            deletedKeys.push({ jid, key });
-        });
-
         const app = createWebhookApp({
-            sender: mockSender,
-            qrDeleter: mockQrDeleter
+            sender: mockSender
         });
 
         const res = await app.request("/webhook/order-update", {
@@ -180,7 +136,6 @@ describe("Webhook Server", () => {
         expect(res.status).toBe(200);
         expect(sentMessages.length).toBe(1);
         expect(sentMessages[0]?.text).toContain("PEMBAYARAN DIVERIFIKASI");
-        expect(mockQrDeleter).toHaveBeenCalled();
     });
 
     it("should notify admin group and send delay reassurance to buyer when status is INSUFFICIENT_TOKENS", async () => {
@@ -263,11 +218,15 @@ describe("Webhook Server", () => {
         expect(sentMessages[0]?.text).toContain("Mailbox / Gift Box");
     });
 
-    it("should prompt buyer to re-enter gamertag when player not found (attempts <= 3)", async () => {
+    it("should send failure notice and Live Chat button on FAILED including player-not-found and web orders with WA number", async () => {
         const sentMessages: Array<{ jid: string; text: string }> = [];
+        const sentButtonsList: Array<{ jid: string; payload: any }> = [];
         const mockSender = {
             sendMessage: mock(async (jid: string, text: string) => {
                 sentMessages.push({ jid, text });
+            }),
+            sendButtons: mock(async (jid: string, payload: any) => {
+                sentButtonsList.push({ jid, payload });
             })
         };
         const state = new StateManager();
@@ -280,9 +239,9 @@ describe("Webhook Server", () => {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-                orderId: "ord_retry_1",
-                platform: "whatsapp",
-                platformUserId: "628111@s.whatsapp.net",
+                orderId: "ord_web_fail_1",
+                platform: "web",
+                platformUserId: "web:628111222333",
                 gamertag: "InvalidTag999",
                 itemName: "Dragon Pet",
                 status: "FAILED",
@@ -292,46 +251,11 @@ describe("Webhook Server", () => {
 
         expect(res.status).toBe(200);
         expect(sentMessages.length).toBe(1);
-        expect(sentMessages[0]?.text).toContain("GAMERTAG TIDAK DITEMUKAN");
-        expect(sentMessages[0]?.text).toContain("Percobaan 1 dari 3");
-        expect(state.getSession("628111@s.whatsapp.net").step).toBe("AWAITING_RETRY_GAMERTAG");
-    });
-
-    it("should prompt buyer to contact admin when 3 attempts fail", async () => {
-        const sentMessages: Array<{ jid: string; text: string }> = [];
-        const mockSender = {
-            sendMessage: mock(async (jid: string, text: string) => {
-                sentMessages.push({ jid, text });
-            })
-        };
-        const state = new StateManager();
-        state.incrementOrderRetryAttempts("ord_retry_max");
-        state.incrementOrderRetryAttempts("ord_retry_max");
-
-        const app = createWebhookApp({
-            sender: mockSender,
-            stateManager: state,
-        });
-
-        const res = await app.request("/webhook/order-update", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                orderId: "ord_retry_max",
-                platform: "whatsapp",
-                platformUserId: "628111@s.whatsapp.net",
-                gamertag: "InvalidTag999",
-                itemName: "Dragon Pet",
-                status: "FAILED",
-                message: "Sorry, we can't find a player named InvalidTag999"
-            })
-        });
-
-        expect(res.status).toBe(200);
-        expect(sentMessages.length).toBe(1);
-        expect(sentMessages[0]?.text).toContain("SUDAH 3 KALI PERCOBAAN");
-        expect(sentMessages[0]?.text).toContain("admin");
-        expect(state.getSession("628111@s.whatsapp.net").step).toBe("IDLE");
+        expect(sentMessages[0]?.jid).toBe("628111222333@s.whatsapp.net");
+        expect(sentMessages[0]?.text).toContain("PENGIRIMAN GAGAL");
+        expect(sentButtonsList.length).toBe(1);
+        expect(sentButtonsList[0]?.payload.buttons[0].id).toBe("btn_start_livechat_ord_web_fail_1");
+        expect(state.getSession("628111222333@s.whatsapp.net").step).toBe("IDLE");
     });
 
     it("should ignore stale notifications with timestamp older than 5 minutes (300s)", async () => {
@@ -514,40 +438,6 @@ describe("Webhook Server", () => {
         const btn = JSON.parse(sentButtonsList[0]?.payload.interactiveMessage.nativeFlowMessage.buttons[0].buttonParamsJson);
         expect(btn.id).toBe("btn_start_livechat_ord_fail_button");
         expect(btn.display_text).toContain("Mulai Live Chat");
-    });
-
-    it("should clearActiveOrderId on FAILED status to unlock buyer checkout", async () => {
-        const stateManager = new StateManager();
-        const buyerJid = "628999@s.whatsapp.net";
-        stateManager.setActiveOrderId(buyerJid, "ord_failed_lock");
-        expect(stateManager.getActiveOrderId(buyerJid)).toBe("ord_failed_lock");
-
-        const mockSender = {
-            sendMessage: mock(async () => {}),
-            sendButtons: mock(async () => {})
-        };
-
-        const app = createWebhookApp({
-            sender: mockSender,
-            stateManager
-        });
-
-        const res = await app.request("/webhook/order-update", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                orderId: "ord_failed_lock",
-                platform: "whatsapp",
-                platformUserId: buyerJid,
-                gamertag: "Steve",
-                itemName: "Dragon Pet",
-                status: "FAILED",
-                message: "Fatal connection error to The Hive Bedrock"
-            })
-        });
-
-        expect(res.status).toBe(200);
-        expect(stateManager.getActiveOrderId(buyerJid)).toBeUndefined();
     });
 
     it("POST /webhook/catalog-sync should clear poster cache and notify notifyJid with added items", async () => {
@@ -763,7 +653,7 @@ describe("Webhook Server", () => {
         expect(groupMsgs[0]?.text).toContain("Web (Tanpa No. WA)");
         expect(groupMsgs[0]?.text).toContain("128.444");
 
-        // 2. Web guest QUEUED & SUCCESS -> edits same ORDER BARU card in-place, skips buyer WA, skips qrDeleter
+        // 2. Web guest QUEUED & SUCCESS -> edits same ORDER BARU card in-place, skips buyer WA
         await app.request("/webhook/order-update", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -796,11 +686,10 @@ describe("Webhook Server", () => {
         expect(groupEdits.length).toBe(2);
         expect(groupEdits[1]).toContain("ORDER BARU");
         expect(groupEdits[1]).toContain("Selesai Dikirim (COMPLETED)");
-        expect(qrDeleteMock).not.toHaveBeenCalled();
         expect(buyerTexts.length).toBe(0);
         expect(buyerButtons.length).toBe(0);
 
-        // 3. Web order with WhatsApp contact -> routes buyer receipt to 628...@s.whatsapp.net
+        // 3. Web order with WhatsApp contact -> routes plain-text receipt to 628...@s.whatsapp.net
         const r4 = await app.request("/webhook/order-update", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -816,8 +705,9 @@ describe("Webhook Server", () => {
             }),
         });
         expect(r4.status).toBe(200);
-        expect(buyerButtons.length).toBe(1);
-        expect(buyerButtons[0]?.jid).toBe("6281234567890@s.whatsapp.net");
+        expect(buyerTexts.length).toBe(1);
+        expect(buyerTexts[0]?.jid).toBe("6281234567890@s.whatsapp.net");
+        expect(buyerTexts[0]?.text).toContain("ORD-WEBWA1");
     });
 });
 

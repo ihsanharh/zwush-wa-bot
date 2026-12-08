@@ -55,7 +55,7 @@ describe("Admin Interactive Buttons & Action Handlers", () => {
         expect(mockContext.client.reprocessOrder).toHaveBeenCalledWith("ORD-12345", { silent: true });
     });
 
-    it("should ask buyer for new gamertag when admin clicks btn_admin_reprocess on player-not-found failure", async () => {
+    it("should reprocess order directly when admin clicks btn_admin_reprocess on player-not-found failure", async () => {
         (mockContext.client as any).getOrderStatus = mock(async () => ({
             status: "FAILED",
             gamertag: "BadTag",
@@ -72,9 +72,8 @@ describe("Admin Interactive Buttons & Action Handlers", () => {
             adminUser
         );
 
-        expect(mockContext.client.reprocessOrder).not.toHaveBeenCalled();
-        expect(state.getSession("628buyer@s.whatsapp.net").step).toBe("AWAITING_RETRY_GAMERTAG");
-        expect(sentTexts.some((t) => t.jid === "628buyer@s.whatsapp.net")).toBe(true);
+        expect(mockContext.client.reprocessOrder).toHaveBeenCalledWith("ORD-12345", { silent: true });
+        expect(state.getSession("628buyer@s.whatsapp.net").step).toBe("IDLE");
     });
 
     it("should complete order when admin clicks btn_admin_done_ORD-999 in group", async () => {

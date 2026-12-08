@@ -255,13 +255,13 @@ describe("Interactive Admin Voucher Management", () => {
         // 1. Admin views voucher list in group
         await handleIncomingMessage(adminGroupJid, false, "btn_admin_voucher_list", mockContext, adminUser);
 
-        // 2. Admin then opens their private chat with bot and sends 'btn_start_buying'
+        // 2. Admin then opens their private chat with bot and sends a greeting
         sentTexts = [];
         sentButtons = [];
 
-        await handleIncomingMessage(adminUser, false, "btn_start_buying", mockContext);
+        await handleIncomingMessage(adminUser, false, "Halo", mockContext);
 
-        // Should respond with category menu, NOT be silently ignored!
+        // Should respond with Support Welcome card, NOT be silently ignored!
         expect(sentButtons.length + sentTexts.length).toBeGreaterThan(0);
     });
 
@@ -317,7 +317,7 @@ describe("Interactive Admin Voucher Management", () => {
         await handleIncomingMessage(adminUser, false, "hi", mockContext);
         expect(sentButtons.length).toBe(1);
         expect(sentButtons[0]?.jid).toBe(adminUser);
-        expect(sentButtons[0]?.payload.buttons.some((b: any) => b.id === "btn_start_buying")).toBe(true);
+        expect(sentButtons[0]?.payload.buttons.some((b: any) => b.id === "btn_start_livechat")).toBe(true);
         expect(mockContext.client.setGlobalDiscount).not.toHaveBeenCalled();
         expect(mockContext.state.getAdminVoucherStep(adminUser, adminGroupJid)).toBe(
             "ADMIN_AWAITING_VOUCHER_GLOBAL_DISCOUNT"

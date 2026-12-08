@@ -1,10 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import {
     t,
-    type Language,
     formatRupiah,
     formatCurrency,
-    formatStatusNotification
+    formatStatusNotification,
+    formatStatusText
 } from "../src/i18n";
 import type { OrderNotificationPayload } from "../src/types";
 
@@ -29,17 +29,19 @@ describe("i18n Module", () => {
     });
 
 
-    it("should provide Indonesian texts by default", () => {
+    it("should provide Indonesian support texts by default", () => {
         const text = t("helpMessage", "id");
         expect(text).toContain("BANTUAN ZWUSH STORE");
-        expect(text).toContain("Beli Kosmetik");
+        expect(text).toContain("Live Chat");
+        expect(text).toContain("zwush.store");
         expect(text).toContain("admin");
     });
 
-    it("should provide English texts when lang is en", () => {
+    it("should provide English support texts when lang is en", () => {
         const text = t("helpMessage", "en");
         expect(text).toContain("ZWUSH STORE HELP");
-        expect(text).toContain("Buy Cosmetics");
+        expect(text).toContain("Live Chat");
+        expect(text).toContain("zwush.store");
         expect(text).toContain("admin team");
     });
 
@@ -72,17 +74,32 @@ describe("i18n Module", () => {
         expect(enMsg).toContain("Steve123");
     });
 
-    it("should provide bilingual voucher messages", () => {
-        // ID
-        const idApplied = t("voucherApplied", "id", { code: "HEMAT", discountNominal: 5000, finalPrice: 15000 });
-        expect(idApplied).toContain("HEMAT");
-        expect(idApplied).toContain("Rp 5.000");
-        expect(idApplied).toContain("Rp 15.000");
+    it("should format order status lookup text cleanly", () => {
+        const textId = formatStatusText(
+            {
+                id: "ORD-123ABC",
+                itemName: "Hive+ Rank",
+                gamertag: "Steve",
+                status: "SUCCESS",
+                totalNominal: 128000
+            },
+            "id"
+        );
+        expect(textId).toContain("STATUS PESANAN #ORD-123ABC");
+        expect(textId).toContain("Hive+ Rank");
+        expect(textId).toContain("Rp 128.000");
 
-        // EN
-        const enApplied = t("voucherApplied", "en", { code: "SAVE10", discountNominal: 2000, finalPrice: 18000 });
-        expect(enApplied).toContain("SAVE10");
-        expect(enApplied).toContain("Rp 2.000");
-        expect(enApplied).toContain("Rp 18.000");
+        const textEn = formatStatusText(
+            {
+                id: "ORD-123ABC",
+                itemName: "Hive+ Rank",
+                gamertag: "Steve",
+                status: "QUEUED",
+                totalNominal: 128000
+            },
+            "en"
+        );
+        expect(textEn).toContain("ORDER STATUS #ORD-123ABC");
+        expect(textEn).toContain("Payment Received");
     });
 });

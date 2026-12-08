@@ -123,7 +123,6 @@ const botContext: BotContext = {
     client: coreClient,
     state: stateManager,
     adminLogger,
-    qrDeleter,
     get botJid() {
         return cachedBotJid || client.getCredentials()?.meJid;
     },
@@ -464,24 +463,9 @@ const webhookSender: BotMessageSender = {
     }
 };
 
-async function qrDeleter(jid: string, key?: any) {
-    const qrKey = key ?? stateManager.getQrMessageKey(jid);
-    if (qrKey) {
-        try {
-            console.log(`[WhatsApp Deleting QR Message for ${jid}]`);
-            const target = qrKey?.id ? qrKey : { id: qrKey, remoteJid: jid, fromMe: true };
-            await client.message.send(jid, { type: "revoke", target });
-            stateManager.clearQrMessageKey(jid);
-        } catch (err: unknown) {
-            console.error(`[QR Deleter Error] Failed to delete QR for ${jid}:`, err);
-        }
-    }
-}
-
 const webhookApp = createWebhookApp({
     sender: webhookSender,
     adminLogger,
-    qrDeleter,
     getBuyerLanguage: (jid: string) => stateManager.getLanguage(jid),
     stateManager
 });

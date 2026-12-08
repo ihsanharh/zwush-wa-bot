@@ -73,6 +73,27 @@ export function formatStatusBadge(status: string, lang: Language = "id", failure
     return badge !== key ? badge : status;
 }
 
+export function formatStatusText(
+    order: {
+        id: string;
+        itemName: string;
+        gamertag: string;
+        status: string;
+        totalNominal: number;
+        failureReason?: string | null;
+    },
+    lang: Language = "id"
+): string {
+    const badge = formatStatusBadge(order.status, lang, order.failureReason);
+    return t("status.card", lang, {
+        orderId: order.id,
+        itemName: order.itemName,
+        gamertag: order.gamertag,
+        badge,
+        totalFormatted: formatRupiah(order.totalNominal)
+    });
+}
+
 export function formatStatusNotification(
     payload: OrderNotificationPayload,
     lang: Language = "id",
@@ -87,6 +108,7 @@ export function formatStatusNotification(
         gamertag,
         itemName,
         store,
+        storeUrl: config.STORE_URL,
         message: message || t("unknown", lang)
     });
 
@@ -95,36 +117,6 @@ export function formatStatusNotification(
     }
 
     return t("statusNotificationFallback", lang, { orderId, status });
-}
-
-export function formatPlayerNotFoundRetry(
-    orderId: string,
-    itemName: string,
-    gamertag: string,
-    attempt: number,
-    maxAttempts: number = 3,
-    lang: Language = "id"
-): string {
-    return t("playerNotFound.retry", lang, {
-        orderId,
-        itemName,
-        gamertag,
-        attempt,
-        maxAttempts
-    });
-}
-
-export function formatPlayerNotFoundMaxExceeded(
-    orderId: string,
-    itemName: string,
-    gamertag: string,
-    lang: Language = "id"
-): string {
-    return t("playerNotFound.maxExceeded", lang, {
-        orderId,
-        itemName,
-        gamertag
-    });
 }
 
 export interface StringParams {
@@ -156,40 +148,27 @@ export interface StringParams {
 export function t(key: string, lang: Language = "id", params?: StringParams): string {
     const store = params?.storeName || config.STORE_NAME || "Store";
     const storeUpper = store.toUpperCase();
+    const storeUrl = params?.storeUrl || config.STORE_URL;
 
     // Special composite translations
     if (key === "greeting") {
-        const discountText = params?.percent
-            ? t("discountTextWithPercent", lang, { percent: params.percent })
-            : t("discountTextSpecial", lang);
         return rawTranslate("greeting", lang, {
             ...params,
             store,
-            discountText
+            storeUpper,
+            storeUrl
         });
     }
 
     if (key === "helpMessage") {
-        let msg = rawTranslate("helpMessage", lang, { ...params, store, storeUpper });
+        let msg = rawTranslate("helpMessage", lang, { ...params, store, storeUpper, storeUrl });
         if (params?.isAdmin) {
             msg += rawTranslate("helpAdminSection", lang, params);
         }
         return msg;
     }
 
-    if (key === "faqMessage") {
-        return rawTranslate("faqMessage", lang, { ...params, store, storeUpper });
-    }
-
-    if (key === "voucherApplied") {
-        return rawTranslate("voucherApplied", lang, {
-            ...params,
-            discountFormatted: formatRupiah(params?.discountNominal || 0),
-            finalFormatted: formatRupiah(params?.finalPrice || 0)
-        });
-    }
-
-    return rawTranslate(key, lang, { ...params, store, storeUpper });
+    return rawTranslate(key, lang, { ...params, store, storeUpper, storeUrl });
 }
 
 function rawTranslate(key: string, lang: Language, params?: Record<string, any>): string {

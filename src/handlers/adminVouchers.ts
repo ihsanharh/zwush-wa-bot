@@ -1,7 +1,6 @@
 import type { BotContext } from "./message";
 import type { Language } from "../i18n";
 import { t } from "../i18n";
-import { clearPosterCache } from "../poster";
 import {
     buildAdminVouchersOverview,
     buildAdminVoucherListMessage,
@@ -21,7 +20,6 @@ async function applyGlobalDiscount(
 ): Promise<void> {
     try {
         const updatedPercent = await ctx.client.setGlobalDiscount(percent);
-        clearPosterCache();
         ctx.state.clearAdminVoucher(effectiveSender, remoteJid);
 
         const successText = t("adminVoucher.globalDiscountSuccess", userLang, { percent: updatedPercent });

@@ -1,8 +1,7 @@
 import type { BotContext } from "./message";
 import { config } from "../config";
-import { formatRupiah, formatPlayerNotFoundRetry, t, type Language } from "../i18n";
+import { formatRupiah, t, type Language } from "../i18n";
 import { extractPhoneNumber } from "../utils/messageUtils";
-import { clearPosterCache } from "../poster";
 import {
     buildAdminAccountsButtons,
     buildAdminAccountsListMenu,
@@ -18,16 +17,6 @@ import {
 } from "../utils/interactiveBuilders";
 import { handleAdminVoucherAction } from "./adminVouchers";
 import { handleAdminFeaturedAction } from "./adminFeatured";
-
-export function isPlayerNotFoundReason(reason?: string | null): boolean {
-    const msgLower = (reason || "").toLowerCase();
-    return (
-        msgLower.includes("can't find a player named") ||
-        msgLower.includes("cant find a player named") ||
-        msgLower.includes("player named") ||
-        msgLower.includes("player not found")
-    );
-}
 
 async function getOrderDetails(ctx: BotContext, orderId: string) {
     let buyerJid = "";
@@ -493,7 +482,6 @@ export async function handleAdminAction(
     if (actionId === "admin_panel_sync" || actionId === "btn_admin_balance_refresh") {
         try {
             await ctx.client.syncCatalog(remoteJid);
-            clearPosterCache();
             const successMsg = t("admin.syncSuccess", _userLang);
             const payload = buildQuickReplyPayload(successMsg, [
                 { id: "btn_admin_panel", text: t("buttons.adminPanel", _userLang) }
@@ -682,41 +670,8 @@ export async function handleAdminAction(
     if (actionId.startsWith("btn_admin_reprocess_") || actionId.startsWith("admin_reprocess_")) {
         const orderId = actionId.replace(/^(btn_)?admin_reprocess_/, "");
         try {
-            const { buyerJid, itemName, gamertag, status, failureReason } = await getOrderDetails(ctx, orderId);
+            const { buyerJid, status } = await getOrderDetails(ctx, orderId);
             if (!(await checkReprocessEligibility(ctx, remoteJid, orderId, status, mentions))) {
-                return true;
-            }
-
-            if (isPlayerNotFoundReason(failureReason) && buyerJid) {
-                ctx.state.resetOrderRetryAttempts?.(orderId);
-                ctx.state.setRetryOrder(buyerJid, {
-                    orderId,
-                    itemName,
-                    oldGamertag: gamertag,
-                    attempts: 1
-                });
-
-                const buyerLang = ctx.state.getLanguage(buyerJid);
-                const retryText = formatPlayerNotFoundRetry(orderId, itemName, gamertag, 1, 3, buyerLang);
-                await ctx.sendText(buyerJid, retryText);
-
-                const buyerPhone = extractPhoneNumber(buyerJid) || buyerJid;
-                const adminNotice = t("admin.actionReprocessAskedBuyer", "id", {
-                    orderId,
-                    gamertag,
-                    phone: buyerPhone,
-                    senderTag
-                });
-                if (ctx.sendButtons) {
-                    await ctx.sendButtons(
-                        remoteJid,
-                        buildQuickReplyPayload(adminNotice, [
-                            { id: `btn_admin_retry_same_${orderId}`, text: t("admin.actionReprocessSameButton", "id") }
-                        ])
-                    );
-                } else {
-                    await ctx.sendText(remoteJid, adminNotice, mentions);
-                }
                 return true;
             }
 

@@ -1,18 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { CatalogItem } from "./types";
 import type { Language } from "./i18n";
 import { config } from "./config";
 
 export type StepStatus =
     | "IDLE"
-    | "AWAITING_CATEGORY"
-    | "AWAITING_ITEM"
-    | "AWAITING_GAMERTAG"
-    | "AWAITING_CONFIRMATION"
-    | "AWAITING_VOUCHER_CODE"
-    | "AWAITING_RETRY_GAMERTAG"
-    | "AWAITING_RETRY_CONFIRMATION"
     | "AWAITING_SUPPORT_CONFIRMATION"
     | "LIVE_CHAT"
     | "ADMIN_AWAITING_VOUCHER_CODE"
@@ -26,14 +18,7 @@ export type StepStatus =
     | "ADMIN_AWAITING_FEATURED_IMAGE"
     | "ADMIN_AWAITING_FEATURED_MESSAGE"
     | "ADMIN_AWAITING_FEATURED_ITEM"
-    | "ADMIN_AWAITING_FEATURED_CONFIRM"
-    | "AWAITING_DEFAULT_GAMERTAG";
-
-export interface AppliedVoucherInfo {
-    code: string;
-    discountNominal: number;
-    finalPrice: number;
-}
+    | "ADMIN_AWAITING_FEATURED_CONFIRM";
 
 export interface AdminVoucherDraft {
     code?: string;
@@ -58,51 +43,20 @@ export interface AdminFeaturedDraft {
     isEditing?: boolean;
 }
 
-export interface RetryOrderInfo {
-    orderId: string;
-    itemName: string;
-    oldGamertag: string;
-    newGamertag?: string;
-    attempts: number;
-}
-
 export interface UserSession {
     step: StepStatus;
-    selectedCategory?: string;
-    selectedItem?: CatalogItem;
-    catalogPage?: number;
-    gamertag?: string;
-    appliedVoucher?: AppliedVoucherInfo;
-    appliedVoucherCode?: string;
     adminVoucherDraft?: AdminVoucherDraft;
-    lastQrKey?: any;
-    activeOrderId?: string;
     language?: Language;
-    currency?: string;
     lastUpdated: number;
-    lastCancelledAt?: number;
-    lastBackAt?: number;
-    retryOrder?: RetryOrderInfo;
-    lastFailedOrder?: {
-        orderId: string;
-        itemName: string;
-        gamertag: string;
-        attempts: number;
-    };
     liveChatOrderId?: string;
     pendingSupportOrderId?: string;
     lastGreetingAt?: number;
-    promptMessageId?: string;
-    promptMessageIds?: string[];
 }
 
 export class StateManager {
     private readonly sessions = new Map<string, UserSession>();
     private readonly userLanguages = new Map<string, Language>();
-    private readonly userCurrencies = new Map<string, string>();
-    private readonly defaultGamertags = new Map<string, string>();
     private readonly syncedUsers = new Set<string>();
-    private readonly orderRetryAttempts = new Map<string, number>();
     private readonly ttlMs: number;
     private readonly stateFilePath: string;
     private readonly userPreferencesFilePath: string;
@@ -184,54 +138,20 @@ export class StateManager {
         this.persistUserPreferences();
     }
 
-    /**
-     * Gets user currency preference, default 'IDR'.
-     */
-    getCurrency(jid: string): string {
-        return this.userCurrencies.get(jid) || "IDR";
-    }
-
-    /**
-     * Sets user currency preference.
-     */
-    setCurrency(jid: string, currency: string): void {
-        const cur = (currency || "IDR").toUpperCase();
-        this.userCurrencies.set(jid, cur);
-        const session = this.sessions.get(jid);
-        if (session) {
-            session.currency = cur;
-        }
-        this.persistUserPreferences();
-    }
-
     private loadPersistedUserPreferences(): void {
         try {
             if (!this.userPreferencesFilePath || !fs.existsSync(this.userPreferencesFilePath)) {
                 return;
             }
             const raw = fs.readFileSync(this.userPreferencesFilePath, "utf-8");
-                const data = JSON.parse(raw);
-                if (data.languages && typeof data.languages === "object") {
-                    for (const [jid, lang] of Object.entries(data.languages)) {
-                        if (lang === "id" || lang === "en") {
-                            this.userLanguages.set(jid, lang);
-                        }
+            const data = JSON.parse(raw);
+            if (data.languages && typeof data.languages === "object") {
+                for (const [jid, lang] of Object.entries(data.languages)) {
+                    if (lang === "id" || lang === "en") {
+                        this.userLanguages.set(jid, lang);
                     }
                 }
-                if (data.defaultGamertags && typeof data.defaultGamertags === "object") {
-                    for (const [jid, gt] of Object.entries(data.defaultGamertags)) {
-                        if (typeof gt === "string" && gt.trim().length > 0) {
-                            this.defaultGamertags.set(jid, gt.trim());
-                        }
-                    }
-                }
-                if (data.currencies && typeof data.currencies === "object") {
-                    for (const [jid, cur] of Object.entries(data.currencies)) {
-                        if (typeof cur === "string" && cur.trim().length > 0) {
-                            this.userCurrencies.set(jid, cur.trim().toUpperCase());
-                        }
-                    }
-                }
+            }
         } catch (err) {
             console.warn("[StateManager] Failed to read persisted user preferences:", err);
         }
@@ -250,49 +170,14 @@ export class StateManager {
             for (const [jid, lang] of this.userLanguages.entries()) {
                 languagesObj[jid] = lang;
             }
-            const defaultGamertagsObj: Record<string, string> = {};
-            for (const [jid, gt] of this.defaultGamertags.entries()) {
-                defaultGamertagsObj[jid] = gt;
-            }
-            const currenciesObj: Record<string, string> = {};
-            for (const [jid, cur] of this.userCurrencies.entries()) {
-                currenciesObj[jid] = cur;
-            }
             fs.writeFileSync(
                 this.userPreferencesFilePath,
-                JSON.stringify({ languages: languagesObj, defaultGamertags: defaultGamertagsObj, currencies: currenciesObj, updatedAt: new Date().toISOString() }, null, 2),
+                JSON.stringify({ languages: languagesObj, updatedAt: new Date().toISOString() }, null, 2),
                 "utf-8"
             );
         } catch (err) {
             console.warn("[StateManager] Failed to persist user preferences:", err);
         }
-    }
-
-    /**
-     * Gets default Gamertag for a user JID if configured.
-     */
-    getDefaultGamertag(jid: string): string | undefined {
-        return this.defaultGamertags.get(jid);
-    }
-
-    /**
-     * Sets or updates default Gamertag for a user JID.
-     */
-    setDefaultGamertag(jid: string, gamertag?: string): void {
-        if (gamertag && gamertag.trim().length > 0) {
-            this.defaultGamertags.set(jid, gamertag.trim());
-        } else {
-            this.defaultGamertags.delete(jid);
-        }
-        this.persistUserPreferences();
-    }
-
-    /**
-     * Removes configured default Gamertag for a user JID.
-     */
-    removeDefaultGamertag(jid: string): void {
-        this.defaultGamertags.delete(jid);
-        this.persistUserPreferences();
     }
 
     /**
@@ -310,9 +195,9 @@ export class StateManager {
     }
 
     /**
-     * Synchronizes user preferences from core service into StateManager.
+     * Synchronizes user language preference from core service into StateManager.
      */
-    syncUserProfile(jid: string, profile: { gamertag?: string | null; language?: Language; currency?: string }): void {
+    syncUserProfile(jid: string, profile: { language?: Language }): void {
         this.syncedUsers.add(jid);
         if (profile.language) {
             this.userLanguages.set(jid, profile.language);
@@ -320,37 +205,20 @@ export class StateManager {
             if (session) {
                 session.language = profile.language;
             }
+            this.persistUserPreferences();
         }
-        if (profile.currency) {
-            this.userCurrencies.set(jid, profile.currency.toUpperCase());
-            const session = this.sessions.get(jid);
-            if (session) {
-                session.currency = profile.currency.toUpperCase();
-            }
-        }
-        if (profile.gamertag) {
-            this.defaultGamertags.set(jid, profile.gamertag);
-        } else if (profile.gamertag === null) {
-            this.defaultGamertags.delete(jid);
-        }
-        this.persistUserPreferences();
     }
 
     /**
-     * Returns a snapshot of all user preferences currently cached.
+     * Returns a snapshot of all user language preferences currently cached.
      */
-    getAllPreferences(): { languages: Record<string, string>; defaultGamertags: Record<string, string> } {
+    getAllPreferences(): { languages: Record<string, string> } {
         const languages: Record<string, string> = {};
         for (const [jid, lang] of this.userLanguages.entries()) {
             languages[jid] = lang;
         }
-        const defaultGamertags: Record<string, string> = {};
-        for (const [jid, gt] of this.defaultGamertags.entries()) {
-            defaultGamertags[jid] = gt;
-        }
-        return { languages, defaultGamertags };
+        return { languages };
     }
-
 
     /**
      * Gets or creates user session, resetting if timed out.
@@ -365,7 +233,6 @@ export class StateManager {
             const fresh: UserSession = {
                 step: "IDLE",
                 language: this.getLanguage(jid),
-                currency: this.getCurrency(jid),
                 lastUpdated: Date.now()
             };
             this.sessions.set(jid, fresh);
@@ -377,7 +244,6 @@ export class StateManager {
             const fresh: UserSession = {
                 step: "IDLE",
                 language: this.getLanguage(jid),
-                currency: this.getCurrency(jid),
                 lastUpdated: Date.now()
             };
             this.sessions.set(jid, fresh);
@@ -388,7 +254,7 @@ export class StateManager {
     }
 
     /**
-     * Purges expired sessions and trims stale retry counters to prevent unbounded memory growth.
+     * Purges expired sessions to prevent unbounded memory growth.
      */
     cleanupExpiredSessions(): void {
         const now = Date.now();
@@ -397,175 +263,10 @@ export class StateManager {
                 this.sessions.delete(jid);
             }
         }
-        if (this.orderRetryAttempts.size > 2000) {
-            this.orderRetryAttempts.clear();
-        }
     }
 
     /**
-     * Initiates buying flow starting at category selection.
-     */
-    startBuyingFlow(jid: string): void {
-        const existing = this.sessions.get(jid);
-        this.sessions.set(jid, {
-            step: "AWAITING_CATEGORY",
-            language: this.getLanguage(jid),
-            lastUpdated: Date.now(),
-            lastBackAt: existing?.lastBackAt,
-            lastCancelledAt: existing?.lastCancelledAt
-        });
-    }
-
-    /**
-     * Sets chosen category and advances to item selection.
-     */
-    setCategory(jid: string, category: string): void {
-        const current = this.getSession(jid);
-        current.step = "AWAITING_ITEM";
-        current.selectedCategory = category;
-        current.catalogPage = 1;
-        current.lastUpdated = Date.now();
-        this.sessions.set(jid, current);
-    }
-
-    /**
-     * Sets current catalog page number.
-     */
-    setCatalogPage(jid: string, page: number): void {
-        const current = this.getSession(jid);
-        current.catalogPage = page;
-        current.lastUpdated = Date.now();
-        this.sessions.set(jid, current);
-    }
-
-    /**
-     * Gets current catalog page number, defaulting to 1.
-     */
-    getCatalogPage(jid: string): number {
-        return this.sessions.get(jid)?.catalogPage ?? 1;
-    }
-
-    /**
-     * Sets chosen catalog item and advances to gamertag input.
-     */
-    setItem(jid: string, item: CatalogItem): void {
-        const current = this.getSession(jid);
-        current.step = current.gamertag ? "AWAITING_CONFIRMATION" : "AWAITING_GAMERTAG";
-        current.selectedItem = item;
-        if (item.category) {
-            current.selectedCategory = item.category;
-        }
-        current.promptMessageId = undefined;
-        current.promptMessageIds = [];
-        current.lastUpdated = Date.now();
-        this.sessions.set(jid, current);
-    }
-
-    /**
-     * Sets target Minecraft gamertag.
-     */
-    setGamertag(jid: string, gamertag: string): void {
-        const current = this.getSession(jid);
-        current.step = "AWAITING_CONFIRMATION";
-        current.gamertag = gamertag.trim();
-        current.promptMessageId = undefined;
-        current.promptMessageIds = [];
-        current.lastUpdated = Date.now();
-        this.sessions.set(jid, current);
-    }
-
-    /**
-     * Sets session to AWAITING_VOUCHER_CODE state.
-     */
-    setAwaitingVoucher(jid: string): void {
-        const current = this.getSession(jid);
-        current.step = "AWAITING_VOUCHER_CODE";
-        current.promptMessageId = undefined;
-        current.promptMessageIds = [];
-        current.lastUpdated = Date.now();
-        this.sessions.set(jid, current);
-    }
-
-    /**
-     * Sets applied voucher for the checkout session.
-     */
-    setAppliedVoucher(jid: string, voucher?: AppliedVoucherInfo): void {
-        const current = this.getSession(jid);
-        current.appliedVoucher = voucher;
-        current.appliedVoucherCode = voucher ? voucher.code : undefined;
-        current.lastUpdated = Date.now();
-        this.sessions.set(jid, current);
-    }
-
-    /**
-     * Clears applied voucher.
-     */
-    clearAppliedVoucher(jid: string): void {
-        const current = this.sessions.get(jid);
-        if (current) {
-            current.appliedVoucher = undefined;
-            current.appliedVoucherCode = undefined;
-        }
-    }
-
-    /**
-     * Stores last QR message key for automatic deletion on payment/expiry.
-     */
-    setQrMessageKey(jid: string, key: any): void {
-        const current = this.getSession(jid);
-        current.lastQrKey = key;
-        current.lastUpdated = Date.now();
-        this.sessions.set(jid, current);
-    }
-
-    /**
-     * Gets the last QR message key for a JID.
-     */
-    getQrMessageKey(jid: string): any {
-        return this.sessions.get(jid)?.lastQrKey;
-    }
-
-    /**
-     * Clears stored QR message key for a JID.
-     */
-    clearQrMessageKey(jid: string): void {
-        const current = this.sessions.get(jid);
-        if (current) {
-            current.lastQrKey = undefined;
-        }
-    }
-
-    /**
-     * Sets the active pending order ID for a JID.
-     */
-    setActiveOrderId(jid: string, orderId: string): void {
-        const current = this.getSession(jid);
-        current.activeOrderId = orderId;
-        current.lastUpdated = Date.now();
-        this.sessions.set(jid, current);
-    }
-
-    /**
-     * Gets the active pending order ID for a JID.
-     */
-    getActiveOrderId(jid: string): string | undefined {
-        return this.sessions.get(jid)?.activeOrderId;
-    }
-
-    /**
-     * Clears active pending order ID for a JID.
-     */
-    clearActiveOrderId(jid: string): void {
-        const current = this.sessions.get(jid);
-        if (current) {
-            current.activeOrderId = undefined;
-            current.promptMessageId = undefined;
-            current.promptMessageIds = [];
-        }
-    }
-
-    /**
-     * Resets session to IDLE and tracks cancellation timestamp.
+     * Resets session to IDLE while preserving language and greeting cooldown timestamp.
      */
     clear(jid: string): void {
         const lang = this.getLanguage(jid);
@@ -574,21 +275,19 @@ export class StateManager {
             step: "IDLE",
             language: lang,
             lastUpdated: Date.now(),
-            lastCancelledAt: Date.now(),
-            lastGreetingAt: existing?.lastGreetingAt,
-            promptMessageIds: []
+            lastGreetingAt: existing?.lastGreetingAt
         });
     }
 
     /**
-     * Gets timestamp of when greeting was last sent to user.
+     * Gets timestamp of when greeting or maintenance notice was last sent to user.
      */
     getLastGreetingAt(jid: string): number | undefined {
         return this.sessions.get(jid)?.lastGreetingAt;
     }
 
     /**
-     * Sets timestamp of when greeting was last sent to user.
+     * Sets timestamp of when greeting or maintenance notice was last sent to user.
      */
     setLastGreetingAt(jid: string, timestamp: number = Date.now()): void {
         const session = this.getSession(jid);
@@ -596,141 +295,10 @@ export class StateManager {
     }
 
     /**
-     * Gets timestamp of when session was last cancelled.
-     */
-    getLastCancelledAt(jid: string): number | undefined {
-        return this.sessions.get(jid)?.lastCancelledAt;
-    }
-
-    /**
-     * Sets timestamp of when user last cancelled or triggered cancel feedback.
-     */
-    setLastCancelledAt(jid: string): void {
-        const session = this.getSession(jid);
-        session.lastCancelledAt = Date.now();
-    }
-
-    /**
-     * Sets timestamp of when user last navigated back.
-     */
-    setLastBackAt(jid: string): void {
-        const session = this.getSession(jid);
-        session.lastBackAt = Date.now();
-    }
-
-    /**
-     * Sets the primary message ID for the active flow, clearing previous sub-prompt IDs.
-     */
-    setPromptMessageId(jid: string, messageId?: string): void {
-        const session = this.getSession(jid);
-        session.promptMessageId = messageId;
-        session.promptMessageIds = messageId ? [messageId] : [];
-        session.lastUpdated = Date.now();
-    }
-
-    /**
-     * Adds an auxiliary prompt message ID (e.g. modify drawer menu) while keeping existing prompts valid.
-     */
-    addPromptMessageId(jid: string, messageId: string): void {
-        const session = this.getSession(jid);
-        session.promptMessageId = messageId;
-        if (!session.promptMessageIds) {
-            session.promptMessageIds = [];
-        }
-        if (!session.promptMessageIds.includes(messageId)) {
-            session.promptMessageIds.push(messageId);
-        }
-        if (session.promptMessageIds.length > 5) {
-            session.promptMessageIds = session.promptMessageIds.slice(-5);
-        }
-        session.lastUpdated = Date.now();
-    }
-
-    /**
-     * Checks if a quoted message ID matches any active prompt message for the user's current step.
-     */
-    isPromptMessageValid(jid: string, quotedMessageId: string): boolean {
-        const session = this.sessions.get(jid);
-        if (!session) return false;
-        if (session.promptMessageIds && session.promptMessageIds.length > 0) {
-            return session.promptMessageIds.includes(quotedMessageId);
-        }
-        return session.promptMessageId === quotedMessageId;
-    }
-
-    /**
-     * Gets the latest prompt message ID for the active flow.
-     */
-    getPromptMessageId(jid: string): string | undefined {
-        return this.sessions.get(jid)?.promptMessageId;
-    }
-
-    /**
-     * Gets timestamp of when user last navigated back.
-     */
-    getLastBackAt(jid: string): number | undefined {
-        return this.sessions.get(jid)?.lastBackAt;
-    }
-
-    /**
      * Checks if session exceeded inactivity TTL.
      */
     isExpired(session: UserSession): boolean {
         return Date.now() - session.lastUpdated > this.ttlMs;
-    }
-
-    /**
-     * Increments retry count for an order and returns new count.
-     */
-    incrementOrderRetryAttempts(orderId: string): number {
-        const next = (this.orderRetryAttempts.get(orderId) || 0) + 1;
-        this.orderRetryAttempts.set(orderId, next);
-        return next;
-    }
-
-    /**
-     * Resets retry attempt counter for an order (e.g. when admin initiates a fresh buyer prompt).
-     */
-    resetOrderRetryAttempts(orderId: string): void {
-        this.orderRetryAttempts.delete(orderId);
-    }
-
-    /**
-     * Sets user session into retry gamertag state.
-     */
-    setRetryOrder(jid: string, retry: RetryOrderInfo): void {
-        const session = this.getSession(jid);
-        session.step = "AWAITING_RETRY_GAMERTAG";
-        session.retryOrder = retry;
-        session.lastUpdated = Date.now();
-    }
-
-    /**
-     * Gets active retry order info for user session.
-     */
-    getRetryOrder(jid: string): RetryOrderInfo | undefined {
-        return this.sessions.get(jid)?.retryOrder;
-    }
-
-    /**
-     * Clears active retry order state.
-     */
-    clearRetryOrder(jid: string): void {
-        const session = this.sessions.get(jid);
-        if (session) {
-            session.retryOrder = undefined;
-            if (session.step === "AWAITING_RETRY_GAMERTAG" || session.step === "AWAITING_RETRY_CONFIRMATION") {
-                session.step = "IDLE";
-            }
-        }
-    }
-
-    /**
-     * Sets last failed order information for /support fallback.
-     */
-    setLastFailedOrder(jid: string, info: { orderId: string; itemName: string; gamertag: string; attempts: number }): void {
-        const session = this.getSession(jid);
-        session.lastFailedOrder = info;
     }
 
     /**
@@ -764,10 +332,7 @@ export class StateManager {
         if (session) {
             session.step = "IDLE";
             session.liveChatOrderId = undefined;
-            session.activeOrderId = undefined;
             session.pendingSupportOrderId = undefined;
-            session.retryOrder = undefined;
-            session.lastFailedOrder = undefined;
             session.lastUpdated = Date.now();
         }
     }
@@ -785,8 +350,6 @@ export class StateManager {
                 const phone = jid.replace(/[^0-9]/g, "");
                 if (
                     session.liveChatOrderId?.toLowerCase() === cleaned ||
-                    session.retryOrder?.orderId?.toLowerCase() === cleaned ||
-                    session.lastFailedOrder?.orderId?.toLowerCase() === cleaned ||
                     jid.toLowerCase().includes(cleaned) ||
                     phone.includes(cleaned)
                 ) {
@@ -806,7 +369,7 @@ export class StateManager {
             if (session.step === "LIVE_CHAT") {
                 list.push({
                     jid,
-                    orderId: session.liveChatOrderId || session.retryOrder?.orderId || session.lastFailedOrder?.orderId
+                    orderId: session.liveChatOrderId
                 });
             }
         }

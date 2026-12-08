@@ -99,8 +99,6 @@ describe("Admin Action Handlers", () => {
         const state = new StateManager();
         const userJid = "628999888777@s.whatsapp.net";
         state.startLiveChat(userJid, "ORD-FAIL-1");
-        state.setActiveOrderId(userJid, "ORD-FAIL-1");
-        state.setLastFailedOrder(userJid, { orderId: "ORD-FAIL-1", itemName: "Item", gamertag: "Steve", attempts: 1 });
 
         const ctx: BotContext = {
             client: {} as any,
@@ -121,8 +119,7 @@ describe("Admin Action Handlers", () => {
 
         expect(handled).toBe(true);
         expect(state.getSession(userJid).step).toBe("IDLE");
-        expect(state.getActiveOrderId(userJid)).toBeUndefined();
-        expect(state.getSession(userJid).lastFailedOrder).toBeUndefined();
+        expect(state.getSession(userJid).liveChatOrderId).toBeUndefined();
         // Sends buyer closing text
         expect(sentTexts.some((m) => m.jid === userJid)).toBe(true);
         // Sends admin confirmation
@@ -296,18 +293,13 @@ describe("Admin Action Handlers", () => {
         expect(chatParam.display_text).toContain("Mulai Live Chat");
     });
 
-    it("should ask the buyer (not admin) for a new gamertag when retrying a player-not-found order, and allow force-same retry", async () => {
+    it("should reprocess order directly when retrying a player-not-found order without prompting buyer over WA", async () => {
         const sentMessages: Array<{ jid: string; text: string }> = [];
         const sentButtonsList: Array<{ jid: string; payload: any }> = [];
         const state = new StateManager();
         const adminJid = "628admin@s.whatsapp.net";
         const buyerJid = "628buyer@s.whatsapp.net";
         const groupJid = "admin@g.us";
-
-        // Simulate buyer previously exhausting 3 attempts
-        state.incrementOrderRetryAttempts("ORD-505");
-        state.incrementOrderRetryAttempts("ORD-505");
-        state.incrementOrderRetryAttempts("ORD-505");
 
         const mockClient = {
             getOrderStatus: mock(async () => ({
@@ -333,46 +325,10 @@ describe("Admin Action Handlers", () => {
 
         const handled = await handleAdminAction(groupJid, "btn_admin_reprocess_ORD-505", adminJid, true, "id", ctx);
         expect(handled).toBe(true);
-        expect(mockClient.retryOrder).not.toHaveBeenCalled();
-
-        // Buyer is placed in AWAITING_RETRY_GAMERTAG, NOT admin
-        expect(state.getSession(buyerJid).step).toBe("AWAITING_RETRY_GAMERTAG");
-        expect(state.getRetryOrder(buyerJid)).toEqual({
-            orderId: "ORD-505",
-            itemName: "Hive+ Rank",
-            oldGamertag: "TypoPlayer",
-            attempts: 1
-        });
-        expect(state.getSession(adminJid).step).toBe("IDLE");
-
-        // Buyer received prompt text; admin group received confirmation with "Use Same Gamertag" button
-        const buyerMsg = sentMessages.find((m) => m.jid === buyerJid);
-        expect(buyerMsg?.text).toContain("TypoPlayer");
-        const groupBtn = sentButtonsList.find((b) => b.jid === groupJid);
-        expect(groupBtn).toBeDefined();
-        const sameParam = JSON.parse(groupBtn?.payload.interactiveMessage.nativeFlowMessage.buttons[0].buttonParamsJson);
-        expect(sameParam.id).toBe("btn_admin_retry_same_ORD-505");
-
-        // Admin can force retry with same gamertag if needed
-        await handleAdminAction(groupJid, "btn_admin_retry_same_ORD-505", adminJid, true, "id", ctx);
         expect(mockClient.retryOrder).toHaveBeenCalledWith("ORD-505", { silent: true });
-
-        // Buyer AWAITING_RETRY_GAMERTAG still expires after 5-minute TTL
-        state.setRetryOrder(buyerJid, {
-            orderId: "ORD-TTL",
-            itemName: "Hive+ Rank",
-            oldGamertag: "TypoPlayer",
-            attempts: 1
-        });
-        const origNow = Date.now;
-        try {
-            const base = origNow();
-            Date.now = () => base + 300_001;
-            expect(state.getSession(buyerJid).step).toBe("IDLE");
-            expect(state.getRetryOrder(buyerJid)).toBeUndefined();
-        } finally {
-            Date.now = origNow;
-        }
+        expect(state.getSession(buyerJid).step).toBe("IDLE");
+        expect(sentMessages.some((m) => m.jid === buyerJid)).toBe(false);
+        expect(sentMessages.some((m) => m.jid === groupJid)).toBe(true);
     });
 
     it("should list accounts, select an account, refresh single account, and confirm/remove account", async () => {

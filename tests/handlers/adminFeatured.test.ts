@@ -408,7 +408,7 @@ describe("Admin Featured Bundle Management & Setup Wizard", () => {
         await handleIncomingMessage(adminUser, false, "hi", mockContext);
         expect(sentButtons.length).toBe(1);
         expect(sentButtons[0]!.jid).toBe(adminUser);
-        expect(sentButtons[0]!.payload.buttons.some((b: any) => b.id === "btn_start_buying")).toBe(true);
+        expect(sentButtons[0]!.payload.buttons.some((b: any) => b.id === "btn_start_livechat")).toBe(true);
         expect(state.getAdminFeaturedStep(adminUser, adminGroupJid)).toBe("ADMIN_AWAITING_FEATURED_IMAGE");
 
         // 3. Admin sends a captionless photo in private DM -> ignored (does not advance group wizard)
@@ -463,7 +463,7 @@ describe("Admin Featured Bundle Management & Setup Wizard", () => {
         sentButtons = [];
         await handleIncomingMessage(buyerUser, false, "batal", mockContext);
         expect(sentButtons.length).toBe(1);
-        expect(sentButtons[0]!.payload.buttons.some((b: any) => b.id === "btn_start_buying")).toBe(true);
+        expect(sentButtons[0]!.payload.buttons.some((b: any) => b.id === "btn_start_livechat")).toBe(true);
         expect(state.getAdminFeaturedStep(adminUser, adminGroupJid)).toBe("ADMIN_AWAITING_FEATURED_IMAGE");
 
         // Second admin texting or clicking cancel in Admin Group does not disturb adminUser's wizard

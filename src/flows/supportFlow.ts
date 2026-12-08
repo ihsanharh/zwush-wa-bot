@@ -28,16 +28,10 @@ export async function startUserLiveChat(
     await ctx.sendText(remoteJid, activeLiveMsg);
 
     if (ctx.adminLogger) {
-        const retry = session.retryOrder || session.lastFailedOrder;
         await ctx.adminLogger.notifySupportRequest({
-            orderId: targetOrderId || retry?.orderId,
-            itemName: retry?.itemName,
-            gamertag: (retry as any)?.newGamertag || (retry as any)?.oldGamertag || (retry as any)?.gamertag,
-            attempts: retry?.attempts,
+            orderId: targetOrderId,
             platformUserId: effectiveSender || remoteJid,
-            reason: reason || (retry?.attempts && retry.attempts >= 3
-                ? t("support.reasonGamertagNotFound", userLang, { attempts: retry.attempts })
-                : t("support.reasonCustomerStarted", userLang))
+            reason: reason || t("support.reasonCustomerStarted", userLang)
         });
     }
 }
@@ -75,7 +69,7 @@ export async function handleSupportConfirmation(
 
     if (isCancel) {
         ctx.state.cancelSupportConsent(remoteJid);
-        const cancelNotice = t("support.cancelledNotice", userLang);
+        const cancelNotice = t("support.cancelledNotice", userLang, { storeUrl: config.STORE_URL });
         await ctx.sendText(remoteJid, cancelNotice);
         return true;
     }
