@@ -285,6 +285,7 @@
         "contactLid": "📱 Akun: WhatsApp User (ID Privasi: {{lidNum}})\n💡 _(Nomor disembunyikan oleh WhatsApp Privacy / Multi-Device. Buka chat langsung di HP bot)_",
         "contactPhoneWithPlus": "📱 Pembeli: wa.me/{{digits}} (+{{digits}})",
         "contactPhone": "📱 Pembeli: wa.me/{{digits}}",
+        "contactWebGuest": "🌐 Pembeli: Web (Tanpa No. WA)",
         "newOrderHeader": "📦 *ORDER BARU — {{storeUpper}}*\n\n",
         "fieldOrderId": "🆔 ID: *#{{orderId}}*\n",
         "fieldItem": "🛍️ Item: *{{itemName}}*\n",

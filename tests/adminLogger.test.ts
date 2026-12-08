@@ -293,5 +293,56 @@ describe("AdminGroupLogger", () => {
         const btn = sentCalls[1]?.content?.interactiveMessage?.nativeFlowMessage?.buttons[0];
         expect(btn?.buttonParamsJson).toContain("btn_admin_solved_628999888777@s.whatsapp.net");
     });
+
+    it("should format web:guest and web:phone buyer contacts and reconstruct missing entry when totalNominal is provided", async () => {
+        const sentCalls: Array<{ jid: string; content: any }> = [];
+        const editedTexts: string[] = [];
+        const mockSender: GroupMessageSender = {
+            sendMessage: mock(async (jid: string, content: any) => {
+                sentCalls.push({ jid, content });
+                return { key: { id: "msg_web_1", remoteJid: jid, fromMe: true } };
+            }),
+            editMessage: mock(async (_jid: string, _key: any, newText: string) => {
+                editedTexts.push(newText);
+            }),
+        };
+
+        const logger = new AdminGroupLogger("logs@g.us", mockSender);
+
+        await logger.logNewOrder({
+            orderId: "ORD-WEB1",
+            itemName: "Hive+ Rank",
+            gamertag: "WebGuest",
+            totalNominal: 128321,
+            platformUserId: "web:guest",
+        });
+
+        expect(sentCalls[0]?.content).toContain("ORDER BARU");
+        expect(sentCalls[0]?.content).toContain("Web (Tanpa No. WA)");
+        expect(sentCalls[0]?.content).toContain("128.321");
+
+        // Reconstruct untracked order after restart if totalNominal is present
+        await logger.updateOrderStatus("ORD-WEB2", "QUEUED", {
+            itemName: "Baby Dragon",
+            gamertag: "WebWaUser",
+            platformUserId: "web:6281234567890",
+            totalNominal: 64111,
+        });
+        expect(sentCalls.length).toBe(3);
+        expect(sentCalls[2]?.content).toContain("ORDER BARU");
+        expect(sentCalls[2]?.content).toContain("wa.me/6281234567890 (+6281234567890)");
+        expect(sentCalls[2]?.content).toContain("64.111");
+
+        // Subsequent update edits ORD-WEB2 in-place
+        await logger.updateOrderStatus("ORD-WEB2", "SUCCESS", {
+            itemName: "Baby Dragon",
+            gamertag: "WebWaUser",
+            platformUserId: "web:6281234567890",
+            totalNominal: 64111,
+        });
+        expect(editedTexts.length).toBe(1);
+        expect(editedTexts[0]).toContain("ORDER BARU");
+        expect(editedTexts[0]).toContain("Selesai Dikirim (COMPLETED)");
+    });
 });
 

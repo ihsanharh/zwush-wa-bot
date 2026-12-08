@@ -285,6 +285,7 @@
         "contactLid": "📱 Account: WhatsApp User (Privacy ID: {{lidNum}})\n💡 _(Phone number hidden by WhatsApp Privacy / Multi-Device. Open chat directly on the bot device)_",
         "contactPhoneWithPlus": "📱 Buyer: wa.me/{{digits}} (+{{digits}})",
         "contactPhone": "📱 Buyer: wa.me/{{digits}}",
+        "contactWebGuest": "🌐 Buyer: Web (No WA Number)",
         "newOrderHeader": "📦 *NEW ORDER — {{storeUpper}}*\n\n",
         "fieldOrderId": "🆔 ID: *#{{orderId}}*\n",
         "fieldItem": "🛍️ Item: *{{itemName}}*\n",

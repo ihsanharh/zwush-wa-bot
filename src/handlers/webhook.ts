@@ -90,18 +90,40 @@ export function createWebhookApp(
                 return c.json({ success: true, ignored: true, reason: "Stale notification" });
             }
 
-            // 1. Update Admin Group Logger if configured
+            const isWebOrder = body.platform === "web" || body.platformUserId.startsWith("web:");
+            const resolveWebRecipientJid = (userId: string): string | null => {
+                if (!userId.startsWith("web:")) return null;
+                const digits = userId.slice(4).replace(/[^0-9]/g, "");
+                if (digits.length >= 10 && digits.length <= 14) {
+                    return `${digits}@s.whatsapp.net`;
+                }
+                return null;
+            };
+            const buyerRecipientJid = isWebOrder ? resolveWebRecipientJid(body.platformUserId) : body.platformUserId;
+
+            // 1. Log or Update Admin Group Logger if configured (unified format for WA & Web orders)
             if (adminLogger) {
-                await adminLogger.updateOrderStatus(body.orderId, body.status, {
-                    failureReason: body.message,
-                    itemName: body.itemName,
-                    gamertag: body.gamertag,
-                    platformUserId: body.platformUserId
-                });
+                if (body.status === "PENDING_PAYMENT" && typeof adminLogger.logNewOrder === "function") {
+                    await adminLogger.logNewOrder({
+                        orderId: body.orderId,
+                        itemName: body.itemName || "Item",
+                        gamertag: body.gamertag || "-",
+                        totalNominal: Number(body.totalNominal) || 0,
+                        platformUserId: body.platformUserId,
+                    });
+                } else {
+                    await adminLogger.updateOrderStatus(body.orderId, body.status, {
+                        failureReason: body.message,
+                        itemName: body.itemName,
+                        gamertag: body.gamertag,
+                        platformUserId: body.platformUserId,
+                        totalNominal: body.totalNominal,
+                    });
+                }
             }
 
-            // 2. Delete buyer's QR code image when payment received, expired, cancelled, failed, or succeeded
-            if (body.status === "QUEUED" || body.status === "EXPIRED" || body.status === "CANCELLED" || body.status === "SUCCESS" || body.status === "FAILED") {
+            // 2. Delete buyer's QR code image when payment received, expired, cancelled, failed, or succeeded (WA flow only)
+            if (!isWebOrder && (body.status === "QUEUED" || body.status === "EXPIRED" || body.status === "CANCELLED" || body.status === "SUCCESS" || body.status === "FAILED")) {
                 if (stateManager?.clearActiveOrderId) {
                     stateManager.clearActiveOrderId(body.platformUserId);
                 }
@@ -127,14 +149,18 @@ export function createWebhookApp(
                 }
             }
 
-            // 4. If silent mode is requested, skip buyer notification entirely
-            if (body.silent) {
+            // 4. Skip buyer notification if silent mode, PENDING_PAYMENT creation log, or Web guest without WA number
+            if (body.silent || body.status === "PENDING_PAYMENT") {
                 console.log(`[Webhook Silent] Skipping buyer notification for order #${body.orderId} (${body.status})`);
                 return c.json({ success: true, silent: true });
             }
+            if (!buyerRecipientJid) {
+                console.log(`[Webhook Web Guest] Skipping buyer notification for order #${body.orderId} (${body.status})`);
+                return c.json({ success: true, skippedBuyerNotification: true });
+            }
 
             // 5. Send notification to buyer in their chosen language
-            const buyerLang = getBuyerLanguage ? getBuyerLanguage(body.platformUserId) : "id";
+            const buyerLang = getBuyerLanguage ? getBuyerLanguage(buyerRecipientJid) : "id";
 
             if (body.status === "FAILED") {
                 const msgLower = (body.message || "").toLowerCase();
@@ -144,10 +170,10 @@ export function createWebhookApp(
                     msgLower.includes("player named") ||
                     msgLower.includes("player not found");
 
-                if (isPlayerNotFound && stateManager) {
+                if (isPlayerNotFound && stateManager && !isWebOrder) {
                     const attempts = stateManager.incrementOrderRetryAttempts(body.orderId);
                     if (attempts < 3) {
-                        stateManager.setRetryOrder(body.platformUserId, {
+                        stateManager.setRetryOrder(buyerRecipientJid, {
                             orderId: body.orderId,
                             itemName: body.itemName,
                             oldGamertag: body.gamertag,
@@ -161,11 +187,11 @@ export function createWebhookApp(
                             3,
                             buyerLang
                         );
-                        await sender.sendMessage(body.platformUserId, retryText);
+                        await sender.sendMessage(buyerRecipientJid, retryText);
                         return c.json({ success: true, retry: true, attempt: attempts });
                     } else {
-                        stateManager.clearRetryOrder(body.platformUserId);
-                        stateManager.setLastFailedOrder(body.platformUserId, {
+                        stateManager.clearRetryOrder(buyerRecipientJid);
+                        stateManager.setLastFailedOrder(buyerRecipientJid, {
                             orderId: body.orderId,
                             itemName: body.itemName,
                             gamertag: body.gamertag,
@@ -177,9 +203,9 @@ export function createWebhookApp(
                             body.gamertag,
                             buyerLang
                         );
-                        await sender.sendMessage(body.platformUserId, maxText);
+                        await sender.sendMessage(buyerRecipientJid, maxText);
 
-                        await sendFailureLiveChatButtons(sender, body.platformUserId, body.orderId, body.message, buyerLang);
+                        await sendFailureLiveChatButtons(sender, buyerRecipientJid, body.orderId, body.message, buyerLang);
                         return c.json({ success: true, retry: false, maxAttemptsReached: true });
                     }
                 }
@@ -208,7 +234,7 @@ export function createWebhookApp(
                         itemName: body.itemName || "Item"
                     });
 
-                    await sender.sendMessage(body.platformUserId, buyerNotice);
+                    await sender.sendMessage(buyerRecipientJid, buyerNotice);
                     return c.json({ success: true, delayedPayment: true });
                 }
 
@@ -225,8 +251,8 @@ export function createWebhookApp(
                         itemName: body.itemName || "Hive+ to Ultimate Upgrade"
                     });
 
-                    await sender.sendMessage(body.platformUserId, buyerNotice);
-                    await sendFailureLiveChatButtons(sender, body.platformUserId, body.orderId, body.message, buyerLang);
+                    await sender.sendMessage(buyerRecipientJid, buyerNotice);
+                    await sendFailureLiveChatButtons(sender, buyerRecipientJid, body.orderId, body.message, buyerLang);
                     return c.json({ success: true, ineligibleUpgrade: true });
                 }
             }
@@ -234,35 +260,35 @@ export function createWebhookApp(
             const formattedText = formatStatusNotification(body, buyerLang);
             if (body.status === "SUCCESS" && sender.sendButtons) {
                 try {
-                    const hasDefaultGt = Boolean(stateManager?.getDefaultGamertag?.(body.platformUserId));
+                    const hasDefaultGt = Boolean(stateManager?.getDefaultGamertag?.(buyerRecipientJid));
                     await sender.sendButtons(
-                        body.platformUserId,
+                        buyerRecipientJid,
                         buildOrderSuccessButtons(formattedText, buyerLang, body.gamertag, hasDefaultGt)
                     );
                 } catch (btnErr) {
                     console.warn(`[Webhook] Failed to send success buttons for #${body.orderId}, falling back to text:`, btnErr);
-                    await sender.sendMessage(body.platformUserId, formattedText);
+                    await sender.sendMessage(buyerRecipientJid, formattedText);
                 }
             } else if (body.status === "EXPIRED" && sender.sendButtons) {
                 try {
-                    await sender.sendButtons(body.platformUserId, buildOrderExpiredButtons(formattedText, buyerLang));
+                    await sender.sendButtons(buyerRecipientJid, buildOrderExpiredButtons(formattedText, buyerLang));
                 } catch (btnErr) {
                     console.warn(`[Webhook] Failed to send expired buttons for #${body.orderId}, falling back to text:`, btnErr);
-                    await sender.sendMessage(body.platformUserId, formattedText);
+                    await sender.sendMessage(buyerRecipientJid, formattedText);
                 }
             } else if (body.status === "CANCELLED" && sender.sendButtons) {
                 try {
-                    await sender.sendButtons(body.platformUserId, buildOrderCancelledButtons(formattedText, buyerLang));
+                    await sender.sendButtons(buyerRecipientJid, buildOrderCancelledButtons(formattedText, buyerLang));
                 } catch (btnErr) {
                     console.warn(`[Webhook] Failed to send cancelled buttons for #${body.orderId}, falling back to text:`, btnErr);
-                    await sender.sendMessage(body.platformUserId, formattedText);
+                    await sender.sendMessage(buyerRecipientJid, formattedText);
                 }
             } else {
-                await sender.sendMessage(body.platformUserId, formattedText);
+                await sender.sendMessage(buyerRecipientJid, formattedText);
             }
 
-            if (body.status === "FAILED") {
-                await sendFailureLiveChatButtons(sender, body.platformUserId, body.orderId, body.message, buyerLang);
+            if (body.status === "FAILED" && !isWebOrder) {
+                await sendFailureLiveChatButtons(sender, buyerRecipientJid, body.orderId, body.message, buyerLang);
             }
 
             return c.json({ success: true });

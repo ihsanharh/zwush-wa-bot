@@ -80,6 +80,7 @@ export interface OrderNotificationPayload {
     platformUserId: string;
     gamertag: string;
     itemName: string;
+    totalNominal?: number;
     status: OrderStatus;
     message?: string;
     timestamp?: number;

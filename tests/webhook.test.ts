@@ -1,5 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
 import { createWebhookApp } from "../src/handlers/webhook";
+import { AdminGroupLogger } from "../src/handlers/adminLogger";
 import { StateManager } from "../src/state";
 
 describe("Webhook Server", () => {
@@ -708,6 +709,115 @@ describe("Webhook Server", () => {
         });
         expect(failRes.status).toBe(200);
         expect(sentButtonsList[1]?.payload.text).toContain("Login timed out");
+    });
+
+    it("logs full web order lifecycle (PENDING_PAYMENT -> QUEUED -> SUCCESS) identically in ZwushLogs without leaking WA QR/guest spam", async () => {
+        const groupMsgs: Array<{ jid: string; text: string }> = [];
+        const groupEdits: string[] = [];
+        const buyerButtons: Array<{ jid: string; text: string }> = [];
+        const buyerTexts: Array<{ jid: string; text: string }> = [];
+        const qrDeleteMock = mock(async () => {});
+
+        const realLogger = new AdminGroupLogger("zwushlogs@g.us", {
+            sendMessage: mock(async (jid: string, content: any) => {
+                groupMsgs.push({ jid, text: typeof content === "string" ? content : (content?.text || "") });
+                return { key: { id: `msg_${groupMsgs.length}`, remoteJid: jid, fromMe: true } };
+            }),
+            editMessage: mock(async (_jid: string, _key: any, newText: string) => {
+                groupEdits.push(newText);
+            }),
+        });
+
+        const app = createWebhookApp({
+            sender: {
+                sendMessage: mock(async (jid: string, text: string) => {
+                    buyerTexts.push({ jid, text });
+                }),
+                sendButtons: mock(async (jid: string, payload: any) => {
+                    buyerButtons.push({ jid, text: payload.text });
+                }),
+            },
+            adminLogger: realLogger,
+            qrDeleter: qrDeleteMock,
+        });
+
+        // 1. Web guest PENDING_PAYMENT -> creates ORDER BARU + action buttons in ZwushLogs, skips buyer message
+        const r1 = await app.request("/webhook/order-update", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                orderId: "ORD-WEBG01",
+                platform: "web",
+                platformUserId: "web:guest",
+                gamertag: "GuestSteve",
+                itemName: "Hive+ Rank",
+                totalNominal: 128444,
+                status: "PENDING_PAYMENT",
+                silent: true,
+                timestamp: Date.now(),
+            }),
+        });
+        expect(r1.status).toBe(200);
+        expect(groupMsgs[0]?.text).toContain("ORDER BARU");
+        expect(groupMsgs[0]?.text).toContain("#ORD-WEBG01");
+        expect(groupMsgs[0]?.text).toContain("Web (Tanpa No. WA)");
+        expect(groupMsgs[0]?.text).toContain("128.444");
+
+        // 2. Web guest QUEUED & SUCCESS -> edits same ORDER BARU card in-place, skips buyer WA, skips qrDeleter
+        await app.request("/webhook/order-update", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                orderId: "ORD-WEBG01",
+                platform: "web",
+                platformUserId: "web:guest",
+                gamertag: "GuestSteve",
+                itemName: "Hive+ Rank",
+                totalNominal: 128444,
+                status: "QUEUED",
+                timestamp: Date.now(),
+            }),
+        });
+        const r3 = await app.request("/webhook/order-update", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                orderId: "ORD-WEBG01",
+                platform: "web",
+                platformUserId: "web:guest",
+                gamertag: "GuestSteve",
+                itemName: "Hive+ Rank",
+                totalNominal: 128444,
+                status: "SUCCESS",
+                timestamp: Date.now(),
+            }),
+        });
+        expect(r3.status).toBe(200);
+        expect(groupEdits.length).toBe(2);
+        expect(groupEdits[1]).toContain("ORDER BARU");
+        expect(groupEdits[1]).toContain("Selesai Dikirim (COMPLETED)");
+        expect(qrDeleteMock).not.toHaveBeenCalled();
+        expect(buyerTexts.length).toBe(0);
+        expect(buyerButtons.length).toBe(0);
+
+        // 3. Web order with WhatsApp contact -> routes buyer receipt to 628...@s.whatsapp.net
+        const r4 = await app.request("/webhook/order-update", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                orderId: "ORD-WEBWA1",
+                platform: "web",
+                platformUserId: "web:6281234567890",
+                gamertag: "WaSteve",
+                itemName: "Dino Hat",
+                totalNominal: 38123,
+                status: "SUCCESS",
+                timestamp: Date.now(),
+            }),
+        });
+        expect(r4.status).toBe(200);
+        expect(buyerButtons.length).toBe(1);
+        expect(buyerButtons[0]?.jid).toBe("6281234567890@s.whatsapp.net");
     });
 });
 

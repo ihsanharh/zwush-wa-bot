@@ -149,6 +149,13 @@ export class AdminGroupLogger {
 
     private formatBuyerContact(platformUserId: string): string {
         if (!platformUserId) return "";
+        if (platformUserId.startsWith("web:")) {
+            const digits = platformUserId.slice(4).replace(/[^0-9]/g, "");
+            if (digits.length >= 10 && digits.length <= 14) {
+                return t("adminLog.contactPhoneWithPlus", "id", { digits });
+            }
+            return t("adminLog.contactWebGuest", "id");
+        }
         if (platformUserId.endsWith("@g.us")) {
             return t("adminLog.contactGroup", "id", { groupId: platformUserId.split("@")[0] || "" });
         }
@@ -188,6 +195,7 @@ export class AdminGroupLogger {
         platformUserId: string;
     }): Promise<void> {
         if (!this.logGroupJid) return;
+        if (this.orders.has(order.orderId)) return;
 
         const entry: OrderLogEntry = {
             ...order,
@@ -226,22 +234,65 @@ export class AdminGroupLogger {
     async updateOrderStatus(
         orderId: string,
         status: OrderStatus,
-        extra?: { failureReason?: string; itemName?: string; gamertag?: string; platformUserId?: string }
+        extra?: {
+            failureReason?: string;
+            itemName?: string;
+            gamertag?: string;
+            platformUserId?: string;
+            totalNominal?: number;
+        }
     ): Promise<void> {
         if (!this.logGroupJid) return;
 
         const entry = this.orders.get(orderId);
 
-        // If order was not in memory (e.g. after bot restart), send status update to group
+        // If order was not in memory (e.g. after bot restart), reconstruct full card when totalNominal is available
         if (!entry) {
+            if (extra?.itemName && extra?.gamertag && typeof extra?.totalNominal === "number") {
+                const recovered: OrderLogEntry = {
+                    orderId,
+                    itemName: extra.itemName,
+                    gamertag: extra.gamertag,
+                    totalNominal: extra.totalNominal,
+                    platformUserId: extra.platformUserId || "",
+                    status,
+                    failureReason: extra.failureReason,
+                };
+                const recoveredText = this.formatLogMessage(recovered);
+                try {
+                    const sent = await this.sender.sendMessage(this.logGroupJid, recoveredText);
+                    const messageKey =
+                        sent?.key ??
+                        (sent?.id ? { id: sent.id, remoteJid: this.logGroupJid, fromMe: true } : undefined);
+                    if (messageKey) {
+                        recovered.messageKey = messageKey;
+                    }
+                    this.orders.set(orderId, recovered);
+
+                    const isFailedOrHeld = status === "FAILED" || status === "INSUFFICIENT_TOKENS";
+                    if (isFailedOrHeld && messageKey) {
+                        try {
+                            const failPayload = buildAdminOrderFailureButtons(orderId, extra.failureReason, "id");
+                            await this.sender.sendMessage(this.logGroupJid, failPayload, { quote: messageKey });
+                        } catch (failErr) {
+                            console.warn(`[AdminGroupLogger] Failed to send fallback failure retry buttons for #${orderId}:`, failErr);
+                        }
+                    }
+                } catch (err: unknown) {
+                    const msg = err instanceof Error ? err.message : String(err);
+                    console.error(`[AdminGroupLogger] Error sending recovered order log for #${orderId}:`, msg);
+                }
+                return;
+            }
+
             const statusBadge = this.formatStatusBadge(status, extra?.failureReason);
             let updateMsg = t("adminLog.updateStatusHeader", "id");
             updateMsg += t("adminLog.fieldOrderId", "id", { orderId });
             if (extra?.itemName) updateMsg += t("adminLog.fieldItem", "id", { itemName: extra.itemName });
             if (extra?.gamertag) updateMsg += t("adminLog.fieldGamertag", "id", { gamertag: extra.gamertag });
             if (extra?.platformUserId) {
-                const cleanPhone = extra.platformUserId.replace(/[^0-9]/g, "");
-                if (cleanPhone) updateMsg += `${t("adminLog.contactPhone", "id", { digits: cleanPhone })}\n`;
+                const buyerContact = this.formatBuyerContact(extra.platformUserId);
+                if (buyerContact) updateMsg += `${buyerContact}\n`;
             }
             updateMsg += t("adminLog.fieldStatus", "id", { statusBadge });
 
@@ -271,7 +322,15 @@ export class AdminGroupLogger {
         }
 
         entry.status = status;
-        if (extra?.failureReason) {
+        if (extra?.gamertag) {
+            entry.gamertag = extra.gamertag;
+        }
+        if (typeof extra?.totalNominal === "number") {
+            entry.totalNominal = extra.totalNominal;
+        }
+        if (status === "QUEUED" || status === "SUCCESS") {
+            entry.failureReason = undefined;
+        } else if (extra?.failureReason) {
             entry.failureReason = extra.failureReason;
         }
 
