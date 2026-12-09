@@ -70,6 +70,9 @@ describe("interactiveBuilders", () => {
         expect(p1.display_text).toContain("English");
         expect(payload.interactiveMessage.body.text).toContain("zwush.store");
         expect(payload.interactiveMessage.footer.text).toContain("Customer Support");
+        expect(Buffer.isBuffer(payload.headerImage)).toBe(true);
+        expect((payload.headerImage?.length ?? 0) > 0).toBe(true);
+        expect(payload.headerImageMimetype).toBe("image/png");
 
         const payloadEn = buildWelcomeButtons("en");
         const enButtons = payloadEn.interactiveMessage.nativeFlowMessage.buttons;
@@ -79,6 +82,9 @@ describe("interactiveBuilders", () => {
         expect(ep0.display_text).toContain("Start Live Chat");
         expect(ep1.id).toBe("act_switch_lang");
         expect(ep1.display_text).toContain("Bahasa Indonesia");
+        expect(Buffer.isBuffer(payloadEn.headerImage)).toBe(true);
+        expect((payloadEn.headerImage?.length ?? 0) > 0).toBe(true);
+        expect(payloadEn.headerImageMimetype).toBe("image/png");
     });
 
     it("should build admin accounts list menu, per-account detail buttons, and delete confirm buttons", () => {

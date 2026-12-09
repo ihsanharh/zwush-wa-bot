@@ -1,7 +1,25 @@
+import fs from "node:fs";
+import path from "node:path";
 import { proto } from "zapo-js";
 import { formatRupiah, formatCurrency, t, type Language } from "../i18n";
 import { config } from "../config";
 import type { FeaturedBundleConfig, GiftAccountItem, VoucherItem } from "../types";
+
+let cachedWelcomeBanner: Buffer | null | undefined = undefined;
+
+function getWelcomeBannerImage(): Buffer | undefined {
+    if (cachedWelcomeBanner !== undefined) {
+        return cachedWelcomeBanner ?? undefined;
+    }
+    try {
+        const bannerPath = path.resolve(import.meta.dir, "../assets/web-banner.png");
+        cachedWelcomeBanner = fs.readFileSync(bannerPath);
+        return cachedWelcomeBanner;
+    } catch {
+        cachedWelcomeBanner = null;
+        return undefined;
+    }
+}
 
 /**
  * Generic helper to construct interactive native flow quick reply messages.
@@ -391,22 +409,31 @@ export function buildAdminAccountDeleteConfirmButtons(
 }
 
 /**
- * Builds Customer Support Welcome Quick-Reply Buttons (Live Chat, Switch Language)
+ * Builds Customer Support Welcome Quick-Reply Buttons (Live Chat, Switch Language) with Website Banner Header
  */
 export function buildWelcomeButtons(lang: Language = "id"): {
     interactiveMessage: any;
     text: string;
     buttons: Array<{ id: string; text: string }>;
+    headerImage?: Buffer;
+    headerImageMimetype?: string;
 } {
     const buttons = [
         { id: "btn_start_livechat", text: t("buttons.startLiveChat", lang) },
         { id: "act_switch_lang", text: t("buttons.switchLang", lang) }
     ];
-    return buildQuickReplyPayload(
+    const payload = buildQuickReplyPayload(
         t("greeting", lang, { storeUrl: config.STORE_URL }),
         buttons,
         { footer: t("interactive.footerSupport", lang) }
     );
+    const headerImage = getWelcomeBannerImage();
+    return {
+        ...payload,
+        ...(headerImage
+            ? { headerImage, headerImageMimetype: "image/png" }
+            : {}),
+    };
 }
 
 /**
