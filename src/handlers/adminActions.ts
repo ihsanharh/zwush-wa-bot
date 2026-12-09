@@ -45,7 +45,7 @@ async function checkReprocessEligibility(
     mentions?: string[]
 ): Promise<boolean> {
     const upperStatus = (status || "").toUpperCase();
-    if (upperStatus === "CANCELLED" || upperStatus === "EXPIRED") {
+    if (upperStatus === "CANCELLED" || upperStatus === "EXPIRED" || upperStatus === "REFUNDED") {
         await ctx.sendText(remoteJid, t("admin.orderReprocessClosed", "id", { orderId, status }), mentions);
         return false;
     }
@@ -550,7 +550,7 @@ export async function handleAdminAction(
             const { buyerJid, itemName, gamertag, status } = await getOrderDetails(ctx, orderId);
             const upperStatus = (status || "").toUpperCase();
 
-            if (upperStatus === "CANCELLED" || upperStatus === "EXPIRED") {
+            if (upperStatus === "CANCELLED" || upperStatus === "EXPIRED" || upperStatus === "REFUNDED") {
                 await ctx.sendText(
                     remoteJid,
                     t("admin.orderPaidClosed", "id", { orderId, status }),
@@ -622,7 +622,7 @@ export async function handleAdminAction(
             const { buyerJid, itemName, gamertag, status } = await getOrderDetails(ctx, orderId);
             const upperStatus = (status || "").toUpperCase();
 
-            if (upperStatus === "CANCELLED" || upperStatus === "EXPIRED") {
+            if (upperStatus === "CANCELLED" || upperStatus === "EXPIRED" || upperStatus === "REFUNDED") {
                 await ctx.sendText(
                     remoteJid,
                     t("admin.orderDoneClosed", "id", { orderId, status }),
@@ -723,6 +723,78 @@ export async function handleAdminAction(
         } catch (err: unknown) {
             const msg = err instanceof Error ? err.message : String(err);
             await ctx.sendText(remoteJid, t("admin.actionCancelFailed", "id", { orderId, error: msg }), mentions);
+        }
+        return true;
+    }
+
+    // 4a. Mark Refunded (Admin marks paid failed/cancelled order as REFUNDED, with optional ::note)
+    if (actionId.startsWith("btn_admin_refund_") || actionId.startsWith("admin_refund_")) {
+        const rawPayload = actionId.replace(/^(btn_)?admin_refund_/, "");
+        const sepIdx = rawPayload.indexOf("::");
+        const orderId = (sepIdx >= 0 ? rawPayload.slice(0, sepIdx) : rawPayload).trim();
+        const customNote = sepIdx >= 0 ? rawPayload.slice(sepIdx + 2).trim() : "";
+        try {
+            const { buyerJid, itemName, gamertag, status, totalNominal } = await (async () => {
+                const details = await getOrderDetails(ctx, orderId);
+                let totalNominal: number | undefined;
+                if (ctx.client && typeof ctx.client.getOrderStatus === "function") {
+                    try {
+                        const ord = await ctx.client.getOrderStatus(orderId);
+                        if (typeof ord?.totalNominal === "number") totalNominal = ord.totalNominal;
+                    } catch {
+                        // ignore
+                    }
+                }
+                return { ...details, totalNominal };
+            })();
+
+            if ((status || "").toUpperCase() === "REFUNDED") {
+                await ctx.sendText(
+                    remoteJid,
+                    t("admin.orderRefundAlreadyRefunded", "id", { orderId }),
+                    mentions
+                );
+                return true;
+            }
+
+            let resData: any = null;
+            if (typeof ctx.client.markOrderRefunded === "function") {
+                resData = await ctx.client.markOrderRefunded(orderId, customNote || undefined, { silent: false });
+            } else if (typeof (ctx.client as any).updateOrderStatus === "function") {
+                resData = await (ctx.client as any).updateOrderStatus(orderId, "REFUNDED");
+            }
+
+            if (ctx.adminLogger) {
+                await ctx.adminLogger.updateOrderStatus(orderId, "REFUNDED", {
+                    itemName: resData?.itemName || itemName,
+                    gamertag: resData?.gamertag || gamertag,
+                    platformUserId: buyerJid,
+                    totalNominal: resData?.totalNominal ?? totalNominal,
+                    failureReason: customNote || resData?.refundNote || undefined,
+                });
+            }
+
+            await ctx.sendText(
+                remoteJid,
+                t("admin.actionRefundSuccess", "id", { orderId, senderTag }),
+                mentions
+            );
+        } catch (err: unknown) {
+            const msg = err instanceof Error ? err.message : String(err);
+            const upperErr = msg.toUpperCase();
+            if (upperErr.includes("ALREADY_REFUNDED") || msg.toLowerCase().includes("sudah ditandai refunded")) {
+                await ctx.sendText(
+                    remoteJid,
+                    t("admin.orderRefundAlreadyRefunded", "id", { orderId }),
+                    mentions
+                );
+            } else {
+                await ctx.sendText(
+                    remoteJid,
+                    t("admin.actionRefundFailed", "id", { orderId, error: msg }),
+                    mentions
+                );
+            }
         }
         return true;
     }

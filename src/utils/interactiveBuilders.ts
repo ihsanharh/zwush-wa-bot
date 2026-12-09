@@ -71,6 +71,50 @@ export function buildAdminOrderFailureButtons(
 }
 
 /**
+ * Builds Mark Refunded action button for ZwushLogs when a buyer requests a refund.
+ */
+export function buildAdminOrderRefundButtons(
+    orderId: string,
+    info: {
+        itemName?: string;
+        gamertag?: string;
+        totalNominal?: number;
+        source?: string;
+        reason?: string;
+    } = {},
+    lang: Language = "id"
+): { interactiveMessage: any; text: string; buttons: Array<{ id: string; text: string }> } {
+    const totalFormatted =
+        typeof info.totalNominal === "number" && info.totalNominal > 0
+            ? formatRupiah(info.totalNominal)
+            : "Rp -";
+    const text = t("interactive.adminOrderRefundPrompt", lang, {
+        orderId,
+        itemName: info.itemName || "-",
+        gamertag: info.gamertag || "-",
+        totalFormatted,
+        source: info.source || "Web",
+        reason: info.reason || "-"
+    });
+    return buildQuickReplyPayload(text, [
+        { id: `btn_admin_refund_${orderId}`, text: t("buttons.markRefunded", lang) }
+    ]);
+}
+
+/**
+ * Builds Mark Refunded action button for ZwushLogs when a paid order is cancelled.
+ */
+export function buildAdminPaidCancelRefundButtons(
+    orderId: string,
+    lang: Language = "id"
+): { interactiveMessage: any; text: string; buttons: Array<{ id: string; text: string }> } {
+    const text = t("interactive.adminOrderPaidCancelRefundPrompt", lang, { orderId });
+    return buildQuickReplyPayload(text, [
+        { id: `btn_admin_refund_${orderId}`, text: t("buttons.markRefunded", lang) }
+    ]);
+}
+
+/**
  * Builds Follow-up Error & Live Chat Support Button for Buyer
  */
 export function buildUserOrderFailureButtons(

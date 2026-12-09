@@ -223,15 +223,16 @@ async function handleIncomingMessageInternal(
             if (handledAdminAction) return;
         }
 
-        const adminCancelMatch = isAdmin ? trimmed.match(/^\/cancel\s+#?((?:ORD|SIM)-[A-Z0-9-]{4,24})(?:\s+(.+))?$/i) : null;
-        if (adminCancelMatch && adminCancelMatch[1]) {
-            const customReason = adminCancelMatch[2] ? adminCancelMatch[2].trim().slice(0, 200) : "";
-            const cancelAction = customReason
-                ? `btn_admin_cancel_${adminCancelMatch[1].toUpperCase()}::${customReason}`
-                : `btn_admin_cancel_${adminCancelMatch[1].toUpperCase()}`;
+        const adminOrderCmdMatch = isAdmin ? trimmed.match(/^\/(cancel|refund)\s+#?((?:ORD|SIM)-[A-Z0-9-]{4,24})(?:\s+(.+))?$/i) : null;
+        if (adminOrderCmdMatch && adminOrderCmdMatch[1] && adminOrderCmdMatch[2]) {
+            const cmdType = adminOrderCmdMatch[1].toLowerCase();
+            const customPayload = adminOrderCmdMatch[3] ? adminOrderCmdMatch[3].trim().slice(0, 200) : "";
+            const targetAction = customPayload
+                ? `btn_admin_${cmdType}_${adminOrderCmdMatch[2].toUpperCase()}::${customPayload}`
+                : `btn_admin_${cmdType}_${adminOrderCmdMatch[2].toUpperCase()}`;
             await handleAdminAction(
                 remoteJid,
-                cancelAction,
+                targetAction,
                 effectiveSender,
                 true,
                 userLang,
@@ -346,15 +347,16 @@ async function handleIncomingMessageInternal(
             const handledAdmin = await handleAdminAction(remoteJid, trimmed, remoteJid, false, userLang, ctx);
             if (handledAdmin) return;
         }
-        const dmCancelMatch = trimmed.match(/^\/cancel\s+#?((?:ORD|SIM)-[A-Z0-9-]{4,24})(?:\s+(.+))?$/i);
-        if (dmCancelMatch && dmCancelMatch[1]) {
-            const customReason = dmCancelMatch[2] ? dmCancelMatch[2].trim().slice(0, 200) : "";
-            const cancelAction = customReason
-                ? `btn_admin_cancel_${dmCancelMatch[1].toUpperCase()}::${customReason}`
-                : `btn_admin_cancel_${dmCancelMatch[1].toUpperCase()}`;
+        const dmOrderCmdMatch = trimmed.match(/^\/(cancel|refund)\s+#?((?:ORD|SIM)-[A-Z0-9-]{4,24})(?:\s+(.+))?$/i);
+        if (dmOrderCmdMatch && dmOrderCmdMatch[1] && dmOrderCmdMatch[2]) {
+            const cmdType = dmOrderCmdMatch[1].toLowerCase();
+            const customPayload = dmOrderCmdMatch[3] ? dmOrderCmdMatch[3].trim().slice(0, 200) : "";
+            const targetAction = customPayload
+                ? `btn_admin_${cmdType}_${dmOrderCmdMatch[2].toUpperCase()}::${customPayload}`
+                : `btn_admin_${cmdType}_${dmOrderCmdMatch[2].toUpperCase()}`;
             await handleAdminAction(
                 remoteJid,
-                cancelAction,
+                targetAction,
                 remoteJid,
                 false,
                 userLang,

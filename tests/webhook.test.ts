@@ -709,6 +709,54 @@ describe("Webhook Server", () => {
         expect(buyerTexts[0]?.jid).toBe("6281234567890@s.whatsapp.net");
         expect(buyerTexts[0]?.text).toContain("ORD-WEBWA1");
     });
+
+    it("logs buyer refund requests to ZwushLogs via /webhook/refund-request and sends Selesai Refund button", async () => {
+        const sentGroupPayloads: any[] = [];
+        const mockSender: any = {
+            sendMessage: mock(async () => {})
+        };
+        const mockLogger: any = {
+            getLogGroupJid: () => "logs@g.us",
+            getAdminGroupJid: () => "admins@g.us",
+            notifyRefundRequest: mock(async (info: any) => {
+                sentGroupPayloads.push(info);
+            }),
+            updateOrderStatus: mock(async () => {}),
+        };
+
+        const app = createWebhookApp({ sender: mockSender, adminLogger: mockLogger });
+
+        const missingRes = await app.request("/webhook/refund-request", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ reason: "No order id" }),
+        });
+        expect(missingRes.status).toBe(400);
+
+        const okRes = await app.request("/webhook/refund-request", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                orderId: "ORD-REF1",
+                platform: "web",
+                platformUserId: "web:guest",
+                gamertag: "Steve",
+                itemName: "Hive+ Rank",
+                totalNominal: 128444,
+                status: "FAILED",
+                reason: "Sudah dimiliki",
+                source: "Web (Ajukan Refund WA)",
+                timestamp: Date.now(),
+            }),
+        });
+        expect(okRes.status).toBe(200);
+        const body = (await okRes.json()) as any;
+        expect(body.success).toBe(true);
+        expect(body.notified).toBe(true);
+        expect(sentGroupPayloads.length).toBe(1);
+        expect(sentGroupPayloads[0].orderId).toBe("ORD-REF1");
+        expect(sentGroupPayloads[0].source).toBe("Web (Ajukan Refund WA)");
+    });
 });
 
 

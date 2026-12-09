@@ -37,7 +37,8 @@ export type OrderStatus =
     | "INSUFFICIENT_TOKENS"
     | "FAILED"
     | "EXPIRED"
-    | "CANCELLED";
+    | "CANCELLED"
+    | "REFUNDED";
 
 export interface OrderStatusResponse {
     success: boolean;
@@ -85,6 +86,8 @@ export interface OrderNotificationPayload {
     message?: string;
     timestamp?: number;
     silent?: boolean;
+    paid?: boolean;
+    skipRefundButton?: boolean;
 }
 
 export interface VoucherValidationResponse {

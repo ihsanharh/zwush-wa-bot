@@ -257,6 +257,52 @@ export class CoreClient {
     }
 
     /**
+     * Marks a paid failed/cancelled order as REFUNDED by Admin.
+     */
+    async markOrderRefunded(
+        orderId: string,
+        note?: string,
+        options?: { silent?: boolean }
+    ): Promise<{
+        success: boolean;
+        orderId: string;
+        status: string;
+        previousStatus?: string;
+        refundedAt?: string | null;
+        refundNote?: string | null;
+        gamertag?: string;
+        itemName?: string;
+        totalNominal?: number;
+        message?: string;
+    }> {
+        const res = await fetch(`${this.baseUrl}/api/orders/${encodeURIComponent(orderId)}/refund`, {
+            method: "POST",
+            headers: this.authHeaders({ "Content-Type": "application/json" }),
+            body: JSON.stringify({
+                ...(note ? { note } : {}),
+                silent: options?.silent ?? false,
+            }),
+            signal: AbortSignal.timeout(15000)
+        });
+        const data = (await res.json()) as {
+            success: boolean;
+            orderId: string;
+            status: string;
+            previousStatus?: string;
+            refundedAt?: string | null;
+            refundNote?: string | null;
+            gamertag?: string;
+            itemName?: string;
+            totalNominal?: number;
+            message?: string;
+        };
+        if (!res.ok || !data.success) {
+            throw new Error(data.message || `Failed to mark order #${orderId} as refunded (${res.status})`);
+        }
+        return data;
+    }
+
+    /**
      * Updates an order's gamertag and re-enqueues it for gifting.
      */
     async updateOrderGamertag(orderId: string, gamertag: string, opts?: { silent?: boolean }): Promise<OrderRetryResponse> {
@@ -498,8 +544,11 @@ export class CoreClient {
         if (status === "COMPLETED" || status === "SUCCESS") {
             return this.manualCompleteOrder(orderId);
         }
-        if (status === "CANCELLED" || status === "REFUNDED") {
+        if (status === "CANCELLED") {
             return this.cancelOrder(orderId, `Status updated to ${status}`, { force: true });
+        }
+        if (status === "REFUNDED") {
+            return this.markOrderRefunded(orderId);
         }
         throw new Error(`Unsupported status update: ${status}`);
     }

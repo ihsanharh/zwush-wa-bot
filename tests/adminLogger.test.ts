@@ -345,5 +345,60 @@ describe("AdminGroupLogger", () => {
         expect(editedTexts[0]).toContain("ORDER BARU");
         expect(editedTexts[0]).toContain("Selesai Dikirim (COMPLETED)");
     });
+
+    it("should send Selesai Refund button on notifyRefundRequest, paid CANCELLED updates, and update card on REFUNDED", async () => {
+        const sentCalls: Array<{ jid: string; content: any; options?: any }> = [];
+        const editedTexts: string[] = [];
+        const mockSender: GroupMessageSender = {
+            sendMessage: mock(async (jid: string, content: any, options?: any) => {
+                sentCalls.push({ jid, content, options });
+                return { key: { id: `msg_${sentCalls.length}`, remoteJid: jid, fromMe: true } };
+            }),
+            editMessage: mock(async (_jid: string, _key: any, newText: string) => {
+                editedTexts.push(newText);
+            }),
+        };
+
+        const logger = new AdminGroupLogger({ logGroupJid: "logs@g.us", adminGroupJid: "admins@g.us" }, mockSender);
+
+        await logger.logNewOrder({
+            orderId: "ORD-RF1",
+            itemName: "Void Bundle",
+            gamertag: "zwush",
+            totalNominal: 77723,
+            platformUserId: "web:guest",
+        });
+
+        await logger.notifyRefundRequest({
+            orderId: "ORD-RF1",
+            itemName: "Void Bundle",
+            gamertag: "zwush",
+            totalNominal: 77723,
+            reason: "Item sudah dimiliki",
+            source: "Web (Ajukan Refund WA)",
+        });
+
+        const refundReqCall = sentCalls[sentCalls.length - 1];
+        expect(refundReqCall?.jid).toBe("logs@g.us");
+        expect(refundReqCall?.content?.interactiveMessage?.nativeFlowMessage?.buttons?.[0]?.buttonParamsJson).toContain(
+            "btn_admin_refund_ORD-RF1"
+        );
+        expect(refundReqCall?.options?.quote?.id).toBe("msg_1");
+
+        // Paid admin cancel triggers follow-up Selesai Refund button
+        await logger.updateOrderStatus("ORD-RF1", "CANCELLED", {
+            paid: true,
+            skipRefundButton: false,
+            failureReason: "[Dibatalkan oleh Admin] Manual refund",
+        });
+        const paidCancelBtnCall = sentCalls[sentCalls.length - 1];
+        expect(paidCancelBtnCall?.content?.interactiveMessage?.nativeFlowMessage?.buttons?.[0]?.buttonParamsJson).toContain(
+            "btn_admin_refund_ORD-RF1"
+        );
+
+        // REFUNDED status updates the main card in-place
+        await logger.updateOrderStatus("ORD-RF1", "REFUNDED");
+        expect(editedTexts[editedTexts.length - 1]).toContain("Sudah Di-refund");
+    });
 });
 

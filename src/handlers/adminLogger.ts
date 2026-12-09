@@ -4,6 +4,8 @@ import { extractPhoneNumber } from "../utils/messageUtils";
 import {
     buildAdminOrderActionButtons,
     buildAdminOrderFailureButtons,
+    buildAdminOrderRefundButtons,
+    buildAdminPaidCancelRefundButtons,
     buildAdminSupportSolvedButtons
 } from "../utils/interactiveBuilders";
 
@@ -231,6 +233,39 @@ export class AdminGroupLogger {
         }
     }
 
+    private async sendOrderFollowUpButtons(
+        orderId: string,
+        status: OrderStatus,
+        messageKey: any,
+        extra?: {
+            failureReason?: string;
+            paid?: boolean;
+            skipRefundButton?: boolean;
+        }
+    ): Promise<void> {
+        if (!this.logGroupJid || !messageKey) return;
+
+        const isFailedOrHeld = status === "FAILED" || status === "INSUFFICIENT_TOKENS";
+        if (isFailedOrHeld) {
+            try {
+                const failPayload = buildAdminOrderFailureButtons(orderId, extra?.failureReason, "id");
+                await this.sender.sendMessage(this.logGroupJid, failPayload, { quote: messageKey });
+            } catch (failErr) {
+                console.warn(`[AdminGroupLogger] Failed to send failure retry buttons for #${orderId}:`, failErr);
+            }
+            return;
+        }
+
+        if (status === "CANCELLED" && extra?.paid && !extra?.skipRefundButton) {
+            try {
+                const refundPayload = buildAdminPaidCancelRefundButtons(orderId, "id");
+                await this.sender.sendMessage(this.logGroupJid, refundPayload, { quote: messageKey });
+            } catch (refundErr) {
+                console.warn(`[AdminGroupLogger] Failed to send paid-cancel refund button for #${orderId}:`, refundErr);
+            }
+        }
+    }
+
     async updateOrderStatus(
         orderId: string,
         status: OrderStatus,
@@ -240,6 +275,8 @@ export class AdminGroupLogger {
             gamertag?: string;
             platformUserId?: string;
             totalNominal?: number;
+            paid?: boolean;
+            skipRefundButton?: boolean;
         }
     ): Promise<void> {
         if (!this.logGroupJid) return;
@@ -269,15 +306,7 @@ export class AdminGroupLogger {
                     }
                     this.orders.set(orderId, recovered);
 
-                    const isFailedOrHeld = status === "FAILED" || status === "INSUFFICIENT_TOKENS";
-                    if (isFailedOrHeld && messageKey) {
-                        try {
-                            const failPayload = buildAdminOrderFailureButtons(orderId, extra.failureReason, "id");
-                            await this.sender.sendMessage(this.logGroupJid, failPayload, { quote: messageKey });
-                        } catch (failErr) {
-                            console.warn(`[AdminGroupLogger] Failed to send fallback failure retry buttons for #${orderId}:`, failErr);
-                        }
-                    }
+                    await this.sendOrderFollowUpButtons(orderId, status, messageKey, extra);
                 } catch (err: unknown) {
                     const msg = err instanceof Error ? err.message : String(err);
                     console.error(`[AdminGroupLogger] Error sending recovered order log for #${orderId}:`, msg);
@@ -302,18 +331,7 @@ export class AdminGroupLogger {
                     sent?.key ??
                     (sent?.id ? { id: sent.id, remoteJid: this.logGroupJid, fromMe: true } : undefined);
 
-                const isFailedOrHeld =
-                    status === "FAILED" ||
-                    status === "INSUFFICIENT_TOKENS";
-
-                if (isFailedOrHeld && messageKey) {
-                    try {
-                        const failPayload = buildAdminOrderFailureButtons(orderId, extra?.failureReason, "id");
-                        await this.sender.sendMessage(this.logGroupJid, failPayload, { quote: messageKey });
-                    } catch (failErr) {
-                        console.warn(`[AdminGroupLogger] Failed to send fallback failure retry buttons for #${orderId}:`, failErr);
-                    }
-                }
+                await this.sendOrderFollowUpButtons(orderId, status, messageKey, extra);
             } catch (err: unknown) {
                 const msg = err instanceof Error ? err.message : String(err);
                 console.error(`[AdminGroupLogger] Error sending fallback status update for order #${orderId}:`, msg);
@@ -328,7 +346,7 @@ export class AdminGroupLogger {
         if (typeof extra?.totalNominal === "number") {
             entry.totalNominal = extra.totalNominal;
         }
-        if (status === "QUEUED" || status === "SUCCESS") {
+        if (status === "QUEUED" || status === "SUCCESS" || status === "REFUNDED") {
             entry.failureReason = undefined;
         } else if (extra?.failureReason) {
             entry.failureReason = extra.failureReason;
@@ -363,18 +381,32 @@ export class AdminGroupLogger {
             }
         }
 
-        // If order failed or held: send follow-up message quoting the order log with retry button
-        const isFailedOrHeld =
-            status === "FAILED" ||
-            status === "INSUFFICIENT_TOKENS";
+        await this.sendOrderFollowUpButtons(orderId, status, entry.messageKey, extra);
+    }
 
-        if (isFailedOrHeld && entry.messageKey) {
-            try {
-                const failPayload = buildAdminOrderFailureButtons(orderId, extra?.failureReason, "id");
-                await this.sender.sendMessage(this.logGroupJid, failPayload, { quote: entry.messageKey });
-            } catch (failErr) {
-                console.warn(`[AdminGroupLogger] Failed to send failure retry buttons for #${orderId}:`, failErr);
-            }
+    async notifyRefundRequest(info: {
+        orderId: string;
+        itemName?: string;
+        gamertag?: string;
+        totalNominal?: number;
+        platformUserId?: string;
+        reason?: string;
+        source?: string;
+    }): Promise<void> {
+        const targetJid = this.logGroupJid || this.adminGroupJid;
+        if (!targetJid) return;
+
+        const payload = buildAdminOrderRefundButtons(info.orderId, info, "id");
+        const existingKey = this.orders.get(info.orderId)?.messageKey;
+        try {
+            await this.sender.sendMessage(
+                targetJid,
+                payload,
+                existingKey ? { quote: existingKey } : undefined
+            );
+        } catch (err: unknown) {
+            const msg = err instanceof Error ? err.message : String(err);
+            console.error(`[AdminGroupLogger] Error sending refund request alert for #${info.orderId}:`, msg);
         }
     }
 

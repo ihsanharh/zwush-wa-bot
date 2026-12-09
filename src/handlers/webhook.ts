@@ -107,6 +107,8 @@ export function createWebhookApp(
                         gamertag: body.gamertag,
                         platformUserId: body.platformUserId,
                         totalNominal: body.totalNominal,
+                        paid: body.paid,
+                        skipRefundButton: body.skipRefundButton,
                     });
                 }
             }
@@ -363,6 +365,51 @@ export function createWebhookApp(
         } catch (err: unknown) {
             const errorMsg = err instanceof Error ? err.message : String(err);
             console.error("[Account Login Webhook Error]:", errorMsg);
+            return c.json({ success: false, error: errorMsg }, 500);
+        }
+    });
+
+    app.post("/webhook/refund-request", async (c) => {
+        try {
+            const body = (await c.req.json()) as {
+                orderId?: string;
+                platform?: string;
+                platformUserId?: string;
+                gamertag?: string;
+                itemName?: string;
+                totalNominal?: number;
+                status?: string;
+                reason?: string;
+                source?: string;
+                timestamp?: number;
+            };
+
+            if (!body.orderId) {
+                return c.json({ success: false, message: "Missing required field: orderId" }, 400);
+            }
+
+            if (body.timestamp && (Date.now() - body.timestamp > 300000)) {
+                console.log(`[Webhook Ignored] Stale refund request for order ${body.orderId}`);
+                return c.json({ success: true, ignored: true, reason: "Stale notification" });
+            }
+
+            const hasGroup = Boolean(adminLogger && (adminLogger.getLogGroupJid() || adminLogger.getAdminGroupJid()));
+            if (adminLogger && typeof adminLogger.notifyRefundRequest === "function") {
+                await adminLogger.notifyRefundRequest({
+                    orderId: body.orderId,
+                    itemName: body.itemName,
+                    gamertag: body.gamertag,
+                    totalNominal: body.totalNominal,
+                    platformUserId: body.platformUserId,
+                    reason: body.reason,
+                    source: body.source,
+                });
+            }
+
+            return c.json({ success: true, notified: hasGroup });
+        } catch (err: unknown) {
+            const errorMsg = err instanceof Error ? err.message : String(err);
+            console.error("[Refund Request Webhook Error]:", errorMsg);
             return c.json({ success: false, error: errorMsg }, 500);
         }
     });

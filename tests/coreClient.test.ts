@@ -331,5 +331,28 @@ describe("CoreClient", () => {
             expect(h["X-Webhook-Secret"]).toBe(config.WEBHOOK_SECRET);
         }
     });
+
+    it("should mark order as REFUNDED via POST /api/orders/:id/refund", async () => {
+        let calledUrl = "";
+        let calledBody: any = null;
+        globalThis.fetch = mock(async (url: string, init?: RequestInit) => {
+            calledUrl = url;
+            calledBody = JSON.parse(String(init?.body || "{}"));
+            return new Response(
+                JSON.stringify({
+                    success: true,
+                    orderId: "ORD-RF99",
+                    status: "REFUNDED",
+                    refundNote: "BCA done",
+                }),
+                { status: 200 }
+            );
+        }) as unknown as typeof fetch;
+
+        const res = await client.markOrderRefunded("ORD-RF99", "BCA done", { silent: false });
+        expect(calledUrl).toBe("http://mock-core:3000/api/orders/ORD-RF99/refund");
+        expect(calledBody).toEqual({ note: "BCA done", silent: false });
+        expect(res.status).toBe("REFUNDED");
+    });
 });
 

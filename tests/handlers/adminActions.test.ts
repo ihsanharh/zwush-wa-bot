@@ -420,4 +420,59 @@ describe("Admin Action Handlers", () => {
         expect(mockClient.deleteAccount).toHaveBeenCalledWith("acc-wush");
         expect(sentButtons[3].text).toContain("wushwushz");
     });
+
+    it("should handle btn_admin_refund_ by calling markOrderRefunded and updating adminLogger to REFUNDED", async () => {
+        const sentTexts: string[] = [];
+        const loggerUpdates: Array<{ orderId: string; status: string }> = [];
+        const state = new StateManager();
+        const mockClient = {
+            getOrderStatus: mock(async () => ({
+                success: true,
+                order: {
+                    id: "ORD-RF55",
+                    status: "CANCELLED",
+                    itemName: "Hive+ Rank",
+                    gamertag: "Steve",
+                    totalNominal: 128000,
+                    platformUserId: "web:guest",
+                },
+            })),
+            markOrderRefunded: mock(async (orderId: string, note?: string) => ({
+                success: true,
+                orderId,
+                status: "REFUNDED",
+                itemName: "Hive+ Rank",
+                gamertag: "Steve",
+                totalNominal: 128000,
+                refundNote: note || "Refund selesai",
+            })),
+        } as any;
+
+        const ctx: BotContext = {
+            client: mockClient,
+            state,
+            adminLogger: {
+                updateOrderStatus: mock(async (orderId: string, status: string) => {
+                    loggerUpdates.push({ orderId, status });
+                }),
+            } as any,
+            sendText: async (_jid: string, text: string) => {
+                sentTexts.push(text);
+            },
+        } as any;
+
+        const handled = await handleAdminAction(
+            "logs@g.us",
+            "btn_admin_refund_ORD-RF55::Dana kembali via QRIS",
+            "628admin@s.whatsapp.net",
+            true,
+            "id",
+            ctx
+        );
+
+        expect(handled).toBe(true);
+        expect(mockClient.markOrderRefunded).toHaveBeenCalledWith("ORD-RF55", "Dana kembali via QRIS", { silent: false });
+        expect(loggerUpdates).toEqual([{ orderId: "ORD-RF55", status: "REFUNDED" }]);
+        expect(sentTexts[0]).toContain("SUDAH DI-REFUND");
+    });
 });
