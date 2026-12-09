@@ -246,9 +246,10 @@ describe("CoreClient", () => {
             }), { status: 200 }));
         }) as unknown as typeof fetch;
 
-        const res = await client.cancelOrder("ORD-CANCEL-SILENT", "Buyer cancelled", { silent: true });
+        const res = await client.cancelOrder("ORD-CANCEL-SILENT", "Buyer cancelled", { silent: true, force: true });
         expect(res.success).toBe(true);
         expect(sentBody.silent).toBe(true);
+        expect(sentBody.force).toBe(true);
         expect(sentBody.reason).toBe("Buyer cancelled");
     });
 

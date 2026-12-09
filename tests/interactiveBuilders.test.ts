@@ -11,25 +11,31 @@ import {
 } from "../src/utils/interactiveBuilders";
 
 describe("interactiveBuilders", () => {
-    it("should build admin order action buttons for new orders (paid and done)", () => {
+    it("should build admin order action buttons for new orders (paid, done, and cancel)", () => {
         const payload = buildAdminOrderActionButtons("ORD-12345", "id");
         const buttons = payload.interactiveMessage.nativeFlowMessage.buttons;
-        expect(buttons.length).toBe(2);
+        expect(buttons.length).toBe(3);
         const p0 = JSON.parse(buttons[0].buttonParamsJson);
         const p1 = JSON.parse(buttons[1].buttonParamsJson);
+        const p2 = JSON.parse(buttons[2].buttonParamsJson);
         expect(p0.id).toBe("btn_admin_paid_ORD-12345");
         expect(p0.display_text).toBe("Mark as paid");
         expect(p1.id).toBe("btn_admin_done_ORD-12345");
         expect(p1.display_text).toBe("Mark as completed");
+        expect(p2.id).toBe("btn_admin_cancel_ORD-12345");
+        expect(p2.display_text).toBe("Batal");
     });
 
-    it("should build admin order failure retry buttons", () => {
+    it("should build admin order failure retry and cancel buttons", () => {
         const payload = buildAdminOrderFailureButtons("ORD-12345", "Token Gibot habis", "id");
         const buttons = payload.interactiveMessage.nativeFlowMessage.buttons;
-        expect(buttons.length).toBe(1);
+        expect(buttons.length).toBe(2);
         const p0 = JSON.parse(buttons[0].buttonParamsJson);
+        const p1 = JSON.parse(buttons[1].buttonParamsJson);
         expect(p0.id).toBe("btn_admin_reprocess_ORD-12345");
         expect(p0.display_text).toBe("Retry");
+        expect(p1.id).toBe("btn_admin_cancel_ORD-12345");
+        expect(p1.display_text).toBe("Batal");
         expect(payload.text).toContain("Token Gibot habis");
     });
 

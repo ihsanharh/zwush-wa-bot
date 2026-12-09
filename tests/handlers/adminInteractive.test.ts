@@ -95,7 +95,39 @@ describe("Admin Interactive Buttons & Action Handlers", () => {
             mockContext,
             adminUser
         );
-        expect(mockContext.client.cancelOrder).toHaveBeenCalled();
+        expect(mockContext.client.cancelOrder).toHaveBeenCalledWith(
+            "ORD-777",
+            "Cancelled by admin via WhatsApp",
+            { force: true }
+        );
+    });
+
+    it("should allow admin to force cancel any order via /cancel ORDER_ID command and ignore non-admins", async () => {
+        await handleIncomingMessage(
+            adminGroupJid,
+            false,
+            "/cancel ORD-FORCE99",
+            mockContext,
+            adminUser
+        );
+        expect(mockContext.client.cancelOrder).toHaveBeenCalledWith(
+            "ORD-FORCE99",
+            "Cancelled by admin via WhatsApp",
+            { force: true }
+        );
+
+        await handleIncomingMessage(
+            "1203999999@g.us",
+            false,
+            "/cancel ORD-NOPE11",
+            mockContext,
+            nonAdminUser
+        );
+        expect(mockContext.client.cancelOrder).not.toHaveBeenCalledWith(
+            "ORD-NOPE11",
+            expect.anything(),
+            expect.anything()
+        );
     });
 
     it("should ignore admin action clicks from non-authorized groups", async () => {

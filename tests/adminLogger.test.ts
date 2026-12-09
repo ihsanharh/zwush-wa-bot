@@ -34,13 +34,14 @@ describe("AdminGroupLogger", () => {
         expect(sentCalls[0]?.content).toContain("25.012");
         expect(sentCalls[0]?.content).toContain("Menunggu Pembayaran");
 
-        // 2. Second call: Follow-up message quoting the log message with Paid and Done action buttons
+        // 2. Second call: Follow-up message quoting the log message with Paid, Done, and Cancel action buttons
         expect(sentCalls[1]?.jid).toBe("group@g.us");
         expect(sentCalls[1]?.options?.quote).toEqual(mockKey);
         const buttons = sentCalls[1]?.content?.interactiveMessage?.nativeFlowMessage?.buttons;
-        expect(buttons.length).toBe(2);
+        expect(buttons.length).toBe(3);
         expect(buttons[0]?.buttonParamsJson).toContain("btn_admin_paid_ORD-123");
         expect(buttons[1]?.buttonParamsJson).toContain("btn_admin_done_ORD-123");
+        expect(buttons[2]?.buttonParamsJson).toContain("btn_admin_cancel_ORD-123");
     });
 
     it("should edit group message when order status changes", async () => {

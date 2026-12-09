@@ -218,10 +218,12 @@ export class CoreClient {
     /**
      * Cancels a pending order, releasing unique code and reverting voucher quota.
      */
-    async cancelOrder(orderId: string, reason = "Cancelled by user", options?: { silent?: boolean }): Promise<{
+    async cancelOrder(orderId: string, reason = "Cancelled by user", options?: { silent?: boolean; force?: boolean }): Promise<{
         success: boolean;
         orderId: string;
         status: string;
+        previousStatus?: string;
+        forced?: boolean;
         gamertag?: string;
         itemName?: string;
         totalNominal?: number;
@@ -231,7 +233,11 @@ export class CoreClient {
         const res = await fetch(`${this.baseUrl}/api/orders/${encodeURIComponent(orderId)}/cancel`, {
             method: "POST",
             headers: this.authHeaders({ "Content-Type": "application/json" }),
-            body: JSON.stringify({ reason, silent: options?.silent ?? false }),
+            body: JSON.stringify({
+                reason,
+                silent: options?.silent ?? false,
+                force: options?.force ?? false,
+            }),
             signal: AbortSignal.timeout(15000)
         });
         const data = (await res.json()) as {
@@ -493,7 +499,7 @@ export class CoreClient {
             return this.manualCompleteOrder(orderId);
         }
         if (status === "CANCELLED" || status === "REFUNDED") {
-            return this.cancelOrder(orderId, `Status updated to ${status}`);
+            return this.cancelOrder(orderId, `Status updated to ${status}`, { force: true });
         }
         throw new Error(`Unsupported status update: ${status}`);
     }

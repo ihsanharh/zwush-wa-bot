@@ -223,6 +223,19 @@ async function handleIncomingMessageInternal(
             if (handledAdminAction) return;
         }
 
+        const adminCancelMatch = isAdmin ? trimmed.match(/^\/cancel\s+#?((?:ORD|SIM)-[A-Z0-9-]{4,24})$/i) : null;
+        if (adminCancelMatch && adminCancelMatch[1]) {
+            await handleAdminAction(
+                remoteJid,
+                `btn_admin_cancel_${adminCancelMatch[1].toUpperCase()}`,
+                effectiveSender,
+                true,
+                userLang,
+                ctx
+            );
+            return;
+        }
+
         if (isAdmin) {
             const adminStep = ctx.state.getAdminVoucherStep
                 ? ctx.state.getAdminVoucherStep(effectiveSender, remoteJid)
@@ -328,6 +341,18 @@ async function handleIncomingMessageInternal(
         if (trimmed.startsWith("admin_") || trimmed.startsWith("btn_admin_") || trimmed.startsWith("cmd_")) {
             const handledAdmin = await handleAdminAction(remoteJid, trimmed, remoteJid, false, userLang, ctx);
             if (handledAdmin) return;
+        }
+        const dmCancelMatch = trimmed.match(/^\/cancel\s+#?((?:ORD|SIM)-[A-Z0-9-]{4,24})$/i);
+        if (dmCancelMatch && dmCancelMatch[1]) {
+            await handleAdminAction(
+                remoteJid,
+                `btn_admin_cancel_${dmCancelMatch[1].toUpperCase()}`,
+                remoteJid,
+                false,
+                userLang,
+                ctx
+            );
+            return;
         }
         const adminStep = ctx.state.getAdminVoucherStep
             ? ctx.state.getAdminVoucherStep(remoteJid, remoteJid)

@@ -47,13 +47,14 @@ export function buildAdminOrderActionButtons(
     const text = t("interactive.adminOrderActionPrompt", lang, { orderId });
     const buttons = [
         { id: `btn_admin_paid_${orderId}`, text: t("buttons.markPaid", lang) },
-        { id: `btn_admin_done_${orderId}`, text: t("buttons.markCompleted", lang) }
+        { id: `btn_admin_done_${orderId}`, text: t("buttons.markCompleted", lang) },
+        { id: `btn_admin_cancel_${orderId}`, text: t("buttons.cancel", lang) }
     ];
     return buildQuickReplyPayload(text, buttons);
 }
 
 /**
- * Builds Quick Retry Buttons for Failed or Held Orders in Admin Log Group
+ * Builds Quick Retry & Cancel Buttons for Failed or Held Orders in Admin Log Group
  */
 export function buildAdminOrderFailureButtons(
     orderId: string,
@@ -63,7 +64,8 @@ export function buildAdminOrderFailureButtons(
     const reason = failureReason || t("interactive.defaultAdminFailureReason", lang);
     const text = t("interactive.adminOrderFailurePrompt", lang, { orderId, reason });
     const buttons = [
-        { id: `btn_admin_reprocess_${orderId}`, text: t("buttons.retry", lang) }
+        { id: `btn_admin_reprocess_${orderId}`, text: t("buttons.retry", lang) },
+        { id: `btn_admin_cancel_${orderId}`, text: t("buttons.cancel", lang) }
     ];
     return buildQuickReplyPayload(text, buttons);
 }

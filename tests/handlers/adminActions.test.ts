@@ -223,8 +223,17 @@ describe("Admin Action Handlers", () => {
         }
     });
 
-    it("should reject btn_admin_cancel when order is CANCELLED or SUCCESS", async () => {
-        for (const status of ["CANCELLED", "SUCCESS"]) {
+    it("should allow admin btn_admin_cancel in ANY order state with force: true", async () => {
+        for (const status of [
+            "PENDING_PAYMENT",
+            "QUEUED",
+            "GIFTING",
+            "INSUFFICIENT_TOKENS",
+            "FAILED",
+            "EXCHANGED",
+            "SUCCESS",
+            "CANCELLED"
+        ]) {
             const sentTexts: string[] = [];
             const state = new StateManager();
             const mockClient = {
@@ -242,8 +251,12 @@ describe("Admin Action Handlers", () => {
 
             const handled = await handleAdminAction("123@g.us", "btn_admin_cancel_ORD-444", "6281@s.whatsapp.net", true, "id", ctx);
             expect(handled).toBe(true);
-            expect(mockClient.cancelOrder).not.toHaveBeenCalled();
-            expect(sentTexts[0]).toContain("⚠️");
+            expect(mockClient.cancelOrder).toHaveBeenCalledWith(
+                "ORD-444",
+                "Cancelled by admin via WhatsApp",
+                { force: true }
+            );
+            expect(sentTexts[0]).toContain("ORD-444");
         }
     });
 

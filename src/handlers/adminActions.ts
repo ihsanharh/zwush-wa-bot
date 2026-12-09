@@ -701,33 +701,12 @@ export async function handleAdminAction(
         return true;
     }
 
-    // 4. Cancel Order
+    // 4. Cancel Order (Admin can cancel any order in any state)
     if (actionId.startsWith("btn_admin_cancel_") || actionId.startsWith("admin_cancel_")) {
         const orderId = actionId.replace(/^(btn_)?admin_cancel_/, "");
         try {
-            const { status } = await getOrderDetails(ctx, orderId);
-            const upperStatus = (status || "").toUpperCase();
-
-            if (upperStatus === "CANCELLED") {
-                await ctx.sendText(
-                    remoteJid,
-                    t("admin.orderCancelAlreadyCancelled", "id", { orderId }),
-                    mentions
-                );
-                return true;
-            }
-
-            if (upperStatus === "SUCCESS") {
-                await ctx.sendText(
-                    remoteJid,
-                    t("admin.orderCancelAlreadySuccess", "id", { orderId }),
-                    mentions
-                );
-                return true;
-            }
-
             if (typeof ctx.client.cancelOrder === "function") {
-                await ctx.client.cancelOrder(orderId, "Cancelled by admin via button");
+                await ctx.client.cancelOrder(orderId, "Cancelled by admin via WhatsApp", { force: true });
             } else if (typeof (ctx.client as any).updateOrderStatus === "function") {
                 await (ctx.client as any).updateOrderStatus(orderId, "REFUNDED");
             }
