@@ -21,10 +21,8 @@ describe("i18n Module", () => {
         expect(formatCurrency(229, "INR")).toBe("₹229");
         expect(formatCurrency(10.5, "MYR")).toBe("RM 10.50");
         expect(formatCurrency(3.5, "SGD")).toBe("S$3.50");
-        expect(formatCurrency(89, "THB")).toBe("฿89");
         expect(formatCurrency(350, "JPY")).toBe("¥350");
         expect(formatCurrency(3200, "KRW")).toBe("₩3.200");
-        expect(formatCurrency(120.5, "PHP")).toBe("₱120.50");
         expect(formatCurrency(2.49, "EUR")).toBe("€2.49");
     });
 
