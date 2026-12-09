@@ -106,13 +106,13 @@ describe("Admin Interactive Buttons & Action Handlers", () => {
         await handleIncomingMessage(
             adminGroupJid,
             false,
-            "/cancel ORD-FORCE99",
+            "/cancel ORD-FORCE99 Pembeli minta refund",
             mockContext,
             adminUser
         );
         expect(mockContext.client.cancelOrder).toHaveBeenCalledWith(
             "ORD-FORCE99",
-            "Cancelled by admin via WhatsApp",
+            "Pembeli minta refund",
             { force: true }
         );
 

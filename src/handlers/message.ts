@@ -223,11 +223,15 @@ async function handleIncomingMessageInternal(
             if (handledAdminAction) return;
         }
 
-        const adminCancelMatch = isAdmin ? trimmed.match(/^\/cancel\s+#?((?:ORD|SIM)-[A-Z0-9-]{4,24})$/i) : null;
+        const adminCancelMatch = isAdmin ? trimmed.match(/^\/cancel\s+#?((?:ORD|SIM)-[A-Z0-9-]{4,24})(?:\s+(.+))?$/i) : null;
         if (adminCancelMatch && adminCancelMatch[1]) {
+            const customReason = adminCancelMatch[2] ? adminCancelMatch[2].trim().slice(0, 200) : "";
+            const cancelAction = customReason
+                ? `btn_admin_cancel_${adminCancelMatch[1].toUpperCase()}::${customReason}`
+                : `btn_admin_cancel_${adminCancelMatch[1].toUpperCase()}`;
             await handleAdminAction(
                 remoteJid,
-                `btn_admin_cancel_${adminCancelMatch[1].toUpperCase()}`,
+                cancelAction,
                 effectiveSender,
                 true,
                 userLang,
@@ -342,11 +346,15 @@ async function handleIncomingMessageInternal(
             const handledAdmin = await handleAdminAction(remoteJid, trimmed, remoteJid, false, userLang, ctx);
             if (handledAdmin) return;
         }
-        const dmCancelMatch = trimmed.match(/^\/cancel\s+#?((?:ORD|SIM)-[A-Z0-9-]{4,24})$/i);
+        const dmCancelMatch = trimmed.match(/^\/cancel\s+#?((?:ORD|SIM)-[A-Z0-9-]{4,24})(?:\s+(.+))?$/i);
         if (dmCancelMatch && dmCancelMatch[1]) {
+            const customReason = dmCancelMatch[2] ? dmCancelMatch[2].trim().slice(0, 200) : "";
+            const cancelAction = customReason
+                ? `btn_admin_cancel_${dmCancelMatch[1].toUpperCase()}::${customReason}`
+                : `btn_admin_cancel_${dmCancelMatch[1].toUpperCase()}`;
             await handleAdminAction(
                 remoteJid,
-                `btn_admin_cancel_${dmCancelMatch[1].toUpperCase()}`,
+                cancelAction,
                 remoteJid,
                 false,
                 userLang,

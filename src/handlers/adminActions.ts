@@ -701,12 +701,16 @@ export async function handleAdminAction(
         return true;
     }
 
-    // 4. Cancel Order (Admin can cancel any order in any state)
+    // 4. Cancel Order (Admin can cancel any order in any state, with optional custom reason)
     if (actionId.startsWith("btn_admin_cancel_") || actionId.startsWith("admin_cancel_")) {
-        const orderId = actionId.replace(/^(btn_)?admin_cancel_/, "");
+        const rawPayload = actionId.replace(/^(btn_)?admin_cancel_/, "");
+        const sepIdx = rawPayload.indexOf("::");
+        const orderId = (sepIdx >= 0 ? rawPayload.slice(0, sepIdx) : rawPayload).trim();
+        const customReason = sepIdx >= 0 ? rawPayload.slice(sepIdx + 2).trim() : "";
+        const reason = customReason || "Cancelled by admin via WhatsApp";
         try {
             if (typeof ctx.client.cancelOrder === "function") {
-                await ctx.client.cancelOrder(orderId, "Cancelled by admin via WhatsApp", { force: true });
+                await ctx.client.cancelOrder(orderId, reason, { force: true });
             } else if (typeof (ctx.client as any).updateOrderStatus === "function") {
                 await (ctx.client as any).updateOrderStatus(orderId, "REFUNDED");
             }
