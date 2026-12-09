@@ -256,7 +256,7 @@
         "supportInstructions": "👉 *ADMIN INSTRUCTIONS:*\n• *Live Chat* mode is currently ACTIVE for this customer (automated bot replies are paused).\n• Please open WhatsApp on the bot phone and reply directly to the customer.\n\n💡 *Once you finish helping the customer, tap the button below to re-enable the bot:*"
     },
     "maintenanceNotice": "🚧 *SYSTEM UNDER MAINTENANCE* 🛠️\n\nHello! The {{store}} WhatsApp Support bot is currently undergoing scheduled maintenance.\n\nThis service is temporarily unavailable for general users. Please check back later! Thank you for your patience 🙏",
-    "greeting": "Hello! Welcome to *{{store}} Support* 💬✨\n\nAll Hive Minecraft Bedrock cosmetic orders are now placed directly on our official website:\n🌐 *{{storeUrl}}*\n\nNeed help with an order, payment issue, or want to check order status?\n• Send your Order ID (example: *ORD-XXXXXX*) to check status automatically\n• Or tap *Start Live Chat* below to speak directly with our Admin 🙏",
+    "greeting": "Hello! Welcome to *{{store}}* ✨\n\nOrder The Hive items & ranks directly on our official website using the button below.\n\nNeed help or want to check an order?\n• Send your *Order ID* (e.g. *ORD-XXXXXX*) to check status automatically\n• Tap *Start Live Chat* to speak with an Admin",
     "helpMessage": "🤖 *{{storeUpper}} HELP*\n\nHi there! Cosmetic orders for The Hive are now placed directly via *{{storeUrl}}*.\n\nThis WhatsApp bot is dedicated to:\n💬 *Admin Live Chat* : Tap Start Live Chat to reach our admin team\n🔍 *Order Status* : Send your Order ID (example: *ORD-XXXXXX*)\n\n👤 Need help from our admin team? Tap Start Live Chat below!",
     "helpAdminSection": "\n\n🛠️ *ADMIN PANEL:*\n• Mention (@) the bot in the admin group to open Admin Control Panel (Balance Check, Maintenance Mode, Catalog Sync, and Order Management).",
     "languageSwitched": "✅ Language successfully switched to *English*! 🇬🇧\nUse the support buttons below or visit {{storeUrl}} to place an order.",
@@ -266,6 +266,7 @@
         "markCompleted": "Mark as completed",
         "markRefunded": "✅ Mark Refunded",
         "retry": "Retry",
+        "openWebsite": "🌐 Open Website",
         "startLiveChat": "💬 Start Live Chat",
         "switchLang": "🌐 Bahasa Indonesia",
         "solved": "✅ Solved",

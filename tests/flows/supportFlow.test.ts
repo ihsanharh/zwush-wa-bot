@@ -63,12 +63,14 @@ describe("Customer Support & Live Chat Flow", () => {
         };
     });
 
-    it("should send Support Welcome card redirecting to zwush.store with 10s cooldown", async () => {
+    it("should send Support Welcome card with cta_url pointing to zwush.store and 10s cooldown", async () => {
         await handleIncomingMessage(customerJid, false, "Halo admin", ctx);
 
         expect(sentButtons.length).toBe(1);
         expect(sentButtons[0]?.jid).toBe(customerJid);
-        expect(sentButtons[0]?.payload.text).toContain("zwush.store");
+        const flowBtns = sentButtons[0]?.payload.interactiveMessage?.nativeFlowMessage?.buttons || [];
+        expect(flowBtns[0]?.name).toBe("cta_url");
+        expect(JSON.parse(flowBtns[0]?.buttonParamsJson || "{}").url).toBe("https://zwush.store");
         expect(sentButtons[0]?.payload.buttons.map((b: any) => b.id)).toEqual([
             "btn_start_livechat",
             "act_switch_lang"

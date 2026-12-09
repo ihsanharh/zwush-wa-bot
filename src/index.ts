@@ -202,6 +202,7 @@ const botContext: BotContext = {
                         fileSha256: uploaded.fileSha256,
                         fileEncSha256: uploaded.fileEncSha256,
                         fileLength: uploaded.fileLength,
+                        mediaKeyTimestamp: uploaded.mediaKeyTimestamp,
                         mimetype: mime
                     }
                 };

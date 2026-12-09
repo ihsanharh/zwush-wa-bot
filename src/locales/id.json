@@ -256,7 +256,7 @@
         "supportInstructions": "👉 *INSTRUKSI ADMIN:*\n• Mode *Live Chat* saat ini AKTIF untuk pelanggan ini (perintah otomatis bot dinonaktifkan).\n• Silakan buka WhatsApp di HP Anda dan balas chat pelanggan secara langsung.\n\n💡 *Setelah selesai membantu pelanggan, klik tombol di bawah untuk mengaktifkan bot kembali:*"
     },
     "maintenanceNotice": "🚧 *SISTEM SEDANG DALAM PEMELIHARAAN (MAINTENANCE)* 🛠️\n\nHalo kak! Saat ini layanan support WhatsApp {{store}} sedang dalam proses pemeliharaan sistem berkala.\n\nBot sementara tidak aktif untuk umum. Mohon tunggu beberapa saat ya kak! Terima kasih atas pengertiannya 🙏",
-    "greeting": "Halo kak! Selamat datang di *{{store}} Support* 💬✨\n\nSekarang seluruh pembelian item & kosmetik The Hive Minecraft Bedrock dilakukan langsung melalui website resmi kami:\n🌐 *{{storeUrl}}*\n\nButuh bantuan pesanan, kendala pembayaran, atau ingin cek status order?\n• Ketik ID pesanan (contoh: *ORD-XXXXXX*) untuk cek status otomatis\n• Atau klik tombol *Mulai Live Chat* di bawah untuk berbicara langsung dengan Admin 🙏",
+    "greeting": "Halo! Selamat datang di *{{store}}* ✨\n\nPemesanan item & rank The Hive dilakukan langsung lewat website resmi kami melalui tombol di bawah.\n\nButuh bantuan atau cek pesanan?\n• Kirim *Order ID* (contoh: *ORD-XXXXXX*) untuk cek status otomatis\n• Klik *Mulai Live Chat* untuk berbicara dengan Admin",
     "helpMessage": "🤖 *BANTUAN {{storeUpper}}*\n\nHalo kak! Pemesanan kosmetik The Hive sekarang dilakukan langsung melalui *{{storeUrl}}*.\n\nBot WhatsApp ini khusus melayani:\n💬 *Live Chat Admin* : Klik tombol Live Chat untuk terhubung ke admin\n🔍 *Cek Status Order* : Kirim kode pesanan (contoh: *ORD-XXXXXX*)\n\n👤 Butuh bantuan admin? Klik tombol Live Chat di bawah ya!",
     "helpAdminSection": "\n\n🛠️ *PANEL KHUSUS ADMIN:*\n• Mention (@) bot di grup admin untuk membuka Panel Kontrol Admin (Cek Saldo, Maintenance Mode, Sinkronisasi Katalog, dan Manajemen Pesanan).",
     "languageSwitched": "✅ Bahasa berhasil diubah ke *Bahasa Indonesia*! 🇮🇩\nSilakan pilih menu bantuan di bawah atau kunjungi {{storeUrl}} untuk berbelanja.",
@@ -266,6 +266,7 @@
         "markCompleted": "Mark as completed",
         "markRefunded": "✅ Selesai Refund",
         "retry": "Retry",
+        "openWebsite": "🌐 Buka Website",
         "startLiveChat": "💬 Mulai Live Chat",
         "switchLang": "🌐 English",
         "solved": "✅ Selesai / Solved",

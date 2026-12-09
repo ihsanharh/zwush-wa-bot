@@ -68,7 +68,7 @@ async function sendSupportWelcome(remoteJid: string, lang: Language, ctx: BotCon
     if (ctx.sendButtons) {
         await ctx.sendButtons(remoteJid, buildWelcomeButtons(lang));
     } else {
-        await ctx.sendText(remoteJid, t("greeting", lang, { storeUrl: config.STORE_URL }));
+        await ctx.sendText(remoteJid, `${t("greeting", lang)}\n\n🌐 ${config.STORE_URL}`);
     }
 }
 

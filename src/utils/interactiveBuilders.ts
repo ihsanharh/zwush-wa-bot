@@ -15,7 +15,8 @@ function getWelcomeBannerImage(): Buffer | undefined {
         const bannerPath = path.resolve(import.meta.dir, "../assets/web-banner.png");
         cachedWelcomeBanner = fs.readFileSync(bannerPath);
         return cachedWelcomeBanner;
-    } catch {
+    } catch (err) {
+        console.warn("[interactiveBuilders] Failed to load welcome banner:", err);
         cachedWelcomeBanner = null;
         return undefined;
     }
@@ -409,7 +410,7 @@ export function buildAdminAccountDeleteConfirmButtons(
 }
 
 /**
- * Builds Customer Support Welcome Quick-Reply Buttons (Live Chat, Switch Language) with Website Banner Header
+ * Builds Customer Support Welcome Buttons (Open Website cta_url, Live Chat, Switch Language) with Website Banner Header
  */
 export function buildWelcomeButtons(lang: Language = "id"): {
     interactiveMessage: any;
@@ -418,18 +419,40 @@ export function buildWelcomeButtons(lang: Language = "id"): {
     headerImage?: Buffer;
     headerImageMimetype?: string;
 } {
-    const buttons = [
+    const bodyText = t("greeting", lang);
+    const quickReplyButtons = [
         { id: "btn_start_livechat", text: t("buttons.startLiveChat", lang) },
         { id: "act_switch_lang", text: t("buttons.switchLang", lang) }
     ];
-    const payload = buildQuickReplyPayload(
-        t("greeting", lang, { storeUrl: config.STORE_URL }),
-        buttons,
-        { footer: t("interactive.footerSupport", lang) }
-    );
+    const interactiveMessage: any = {
+        body: { text: bodyText },
+        footer: { text: t("interactive.footerSupport", lang) },
+        nativeFlowMessage: {
+            messageVersion: 1,
+            buttons: [
+                {
+                    name: "cta_url",
+                    buttonParamsJson: JSON.stringify({
+                        display_text: t("buttons.openWebsite", lang),
+                        url: config.STORE_URL,
+                        merchant_url: config.STORE_URL
+                    })
+                },
+                ...quickReplyButtons.map((btn) => ({
+                    name: "quick_reply",
+                    buttonParamsJson: JSON.stringify({
+                        display_text: btn.text,
+                        id: btn.id
+                    })
+                }))
+            ]
+        }
+    };
     const headerImage = getWelcomeBannerImage();
     return {
-        ...payload,
+        interactiveMessage,
+        text: bodyText,
+        buttons: quickReplyButtons,
         ...(headerImage
             ? { headerImage, headerImageMimetype: "image/png" }
             : {}),
