@@ -5,7 +5,9 @@ import {
     buildUserOrderFailureButtons,
     buildAdminSupportSolvedButtons,
     buildWelcomeButtons,
+    buildAdminAccountsButtons,
     buildAdminAccountsListMenu,
+    buildAdminAccountPickerButtons,
     buildAdminAccountDetailButtons,
     buildAdminAccountDeleteConfirmButtons
 } from "../src/utils/interactiveBuilders";
@@ -132,6 +134,46 @@ describe("interactiveBuilders", () => {
         expect(confirm.buttons.map((b) => b.id)).toEqual([
             "admin_account_delete_acc-1",
             "admin_account_select_acc-1"
+        ]);
+    });
+
+    it("should build group accounts buttons and paginated account picker buttons", () => {
+        const makeAcc = (idx: number) => ({
+            id: `acc-${idx}`,
+            gamertag: `tag${idx}`,
+            tokenBalance: idx * 5,
+            costumeTokens: 0,
+            status: "ACTIVE" as const,
+            lastUsedAt: null,
+            lastSyncedAt: null
+        });
+
+        const withAccounts = buildAdminAccountsButtons("Summary", "id", true);
+        expect(withAccounts.buttons.map((b) => b.id)).toEqual([
+            "admin_account_pick_page_1",
+            "admin_account_refresh_all",
+            "admin_account_add"
+        ]);
+
+        const withoutAccounts = buildAdminAccountsButtons("Empty", "id", false);
+        expect(withoutAccounts.buttons.map((b) => b.id)).toEqual([
+            "admin_account_add",
+            "admin_account_refresh_all",
+            "btn_admin_panel"
+        ]);
+
+        const accounts = [makeAcc(1), makeAcc(2), makeAcc(3)];
+        const page1 = buildAdminAccountPickerButtons(accounts, 1, "en");
+        expect(page1.buttons.map((b) => b.id)).toEqual([
+            "admin_account_select_acc-1",
+            "admin_account_select_acc-2",
+            "admin_account_pick_page_2"
+        ]);
+
+        const page2 = buildAdminAccountPickerButtons(accounts, 2, "en");
+        expect(page2.buttons.map((b) => b.id)).toEqual([
+            "admin_account_select_acc-3",
+            "admin_panel_accounts"
         ]);
     });
 });

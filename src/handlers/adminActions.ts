@@ -5,6 +5,7 @@ import { extractPhoneNumber } from "../utils/messageUtils";
 import {
     buildAdminAccountsButtons,
     buildAdminAccountsListMenu,
+    buildAdminAccountPickerButtons,
     buildAdminAccountDetailButtons,
     buildAdminAccountDeleteConfirmButtons,
     buildAdminBalanceButtons,
@@ -263,7 +264,7 @@ export async function handleAdminAction(
     }
 
     async function sendAccountsMenu(accountsText: string, accounts: any[]): Promise<void> {
-        if (accounts.length > 0 && ctx.sendList) {
+        if (!isGroup && accounts.length > 0 && ctx.sendList) {
             try {
                 await ctx.sendList(remoteJid, buildAdminAccountsListMenu(accountsText, accounts, _userLang));
                 return;
@@ -271,7 +272,7 @@ export async function handleAdminAction(
                 console.warn("[adminAction] Failed to send accounts list menu, falling back to buttons:", err);
             }
         }
-        const payload = buildAdminAccountsButtons(accountsText, _userLang);
+        const payload = buildAdminAccountsButtons(accountsText, _userLang, accounts.length > 0);
         if (ctx.sendButtons) {
             await ctx.sendButtons(remoteJid, payload);
         } else {
@@ -348,6 +349,27 @@ export async function handleAdminAction(
         } catch (err: unknown) {
             const errMsg = err instanceof Error ? err.message : String(err);
             await ctx.sendText(remoteJid, t("admin.accountRefreshFailed", _userLang, { error: errMsg }), mentions);
+        }
+        return true;
+    }
+
+    if (actionId.startsWith("admin_account_pick_page_")) {
+        const page = parseInt(actionId.replace("admin_account_pick_page_", ""), 10) || 1;
+        try {
+            const res = await ctx.client.getAccounts();
+            if (res.accounts.length === 0) {
+                await sendAccountsMenu(t("admin.accountsEmpty", _userLang), []);
+                return true;
+            }
+            const payload = buildAdminAccountPickerButtons(res.accounts, page, _userLang);
+            if (ctx.sendButtons) {
+                await ctx.sendButtons(remoteJid, payload);
+            } else {
+                await ctx.sendText(remoteJid, payload.text, mentions);
+            }
+        } catch (err: unknown) {
+            const errMsg = err instanceof Error ? err.message : String(err);
+            await ctx.sendText(remoteJid, t("admin.accountsLoadFailed", _userLang, { error: errMsg }), mentions);
         }
         return true;
     }

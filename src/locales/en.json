@@ -112,7 +112,8 @@
         "accountSingleRefreshFailed": "❌ Failed to refresh account: {{error}}",
         "accountDeleteConfirm": "⚠️ *CONFIRM ACCOUNT REMOVAL*\n\nAre you sure you want to remove *{{gamertag}}* from gifting accounts?\nIts saved auth file will also be deleted.",
         "accountDeleteSuccess": "🗑️ Account *{{gamertag}}* has been removed from gifting accounts.",
-        "accountDeleteFailed": "❌ Failed to remove account: {{error}}"
+        "accountDeleteFailed": "❌ Failed to remove account: {{error}}",
+        "accountPickerHeader": "👥 *SELECT GIFTING ACCOUNT* (Page {{page}}/{{totalPages}})\n\n{{list}}\nChoose an account below to Refresh or Remove:"
     },
     "adminVoucher": {
         "overview": "🎟️ *VOUCHER & DISCOUNT MANAGEMENT*\n\n• Global Store Discount: *{{discountPercent}}%*\n• Active Vouchers: *{{activeVouchers}}* vouchers\n• Total Registered Vouchers: *{{totalVouchers}}* vouchers\n\n💡 _Store discount applies directly to all catalog items. Extra vouchers can be claimed by buyers during order confirmation._\n\nPlease choose a voucher management option below:",
@@ -283,6 +284,8 @@
         "accountRemove": "🗑️ Remove Account",
         "accountRemoveConfirm": "✅ Yes, Remove",
         "accountBackToList": "⬅️ Accounts List",
+        "accountsSelectOne": "⚙️ Select Account",
+        "accountsNextPage": "➡️ Next ({{next}}/{{total}})",
         "featuredBuyNow": "Buy Now"
     },
     "interactive": {

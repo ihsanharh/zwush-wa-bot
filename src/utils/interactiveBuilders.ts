@@ -299,14 +299,71 @@ export function buildAdminBalanceButtons(
  */
 export function buildAdminAccountsButtons(
     accountsText: string,
+    lang: Language = "id",
+    hasAccounts = false
+): { interactiveMessage: any; text: string; buttons: Array<{ id: string; text: string }> } {
+    const buttons = hasAccounts
+        ? [
+              { id: "admin_account_pick_page_1", text: t("buttons.accountsSelectOne", lang) },
+              { id: "admin_account_refresh_all", text: t("buttons.accountsRefreshAll", lang) },
+              { id: "admin_account_add", text: t("buttons.accountsAdd", lang) }
+          ]
+        : [
+              { id: "admin_account_add", text: t("buttons.accountsAdd", lang) },
+              { id: "admin_account_refresh_all", text: t("buttons.accountsRefreshAll", lang) },
+              { id: "btn_admin_panel", text: t("buttons.adminPanel", lang) }
+          ];
+    return buildQuickReplyPayload(accountsText, buttons);
+}
+
+/**
+ * Builds paginated Quick-Reply Account Picker (2 accounts per page + navigation) for WhatsApp groups.
+ */
+export function buildAdminAccountPickerButtons(
+    accounts: GiftAccountItem[],
+    page = 1,
     lang: Language = "id"
 ): { interactiveMessage: any; text: string; buttons: Array<{ id: string; text: string }> } {
-    const buttons = [
-        { id: "admin_account_add", text: t("buttons.accountsAdd", lang) },
-        { id: "admin_account_refresh_all", text: t("buttons.accountsRefreshAll", lang) },
-        { id: "btn_admin_panel", text: t("buttons.adminPanel", lang) }
-    ];
-    return buildQuickReplyPayload(accountsText, buttons);
+    const pageSize = 2;
+    const totalPages = Math.max(1, Math.ceil(accounts.length / pageSize));
+    const safePage = Math.min(Math.max(1, page), totalPages);
+    const startIdx = (safePage - 1) * pageSize;
+    const pageItems = accounts.slice(startIdx, startIdx + pageSize);
+
+    let list = "";
+    pageItems.forEach((acc, i) => {
+        list += t("admin.accountsItem", lang, {
+            idx: startIdx + i + 1,
+            gamertag: acc.gamertag,
+            tokens: acc.tokenBalance,
+            status: acc.status
+        });
+    });
+
+    const text = t("admin.accountPickerHeader", lang, {
+        page: safePage,
+        totalPages,
+        list
+    });
+
+    const buttons: Array<{ id: string; text: string }> = pageItems.map((acc) => ({
+        id: `admin_account_select_${acc.id}`,
+        text: acc.gamertag.slice(0, 20)
+    }));
+
+    if (safePage < totalPages) {
+        buttons.push({
+            id: `admin_account_pick_page_${safePage + 1}`,
+            text: t("buttons.accountsNextPage", lang, { next: safePage + 1, total: totalPages })
+        });
+    } else {
+        buttons.push({
+            id: "admin_panel_accounts",
+            text: t("buttons.accountBackToList", lang)
+        });
+    }
+
+    return buildQuickReplyPayload(text, buttons);
 }
 
 /**

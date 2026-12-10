@@ -112,7 +112,8 @@
         "accountSingleRefreshFailed": "❌ Gagal menyegarkan akun: {{error}}",
         "accountDeleteConfirm": "⚠️ *KONFIRMASI HAPUS AKUN*\n\nYakin ingin menghapus akun *{{gamertag}}* dari daftar gifting?\nFile autentikasi akun ini juga akan dihapus.",
         "accountDeleteSuccess": "🗑️ Akun *{{gamertag}}* berhasil dihapus dari daftar gifting.",
-        "accountDeleteFailed": "❌ Gagal menghapus akun: {{error}}"
+        "accountDeleteFailed": "❌ Gagal menghapus akun: {{error}}",
+        "accountPickerHeader": "👥 *PILIH AKUN GIFTING* (Halaman {{page}}/{{totalPages}})\n\n{{list}}\nPilih akun di bawah untuk Refresh atau Hapus:"
     },
     "adminVoucher": {
         "overview": "🎟️ *MANAJEMEN VOUCHER & DISKON*\n\n• Diskon Global Toko: *{{discountPercent}}%*\n• Total Voucher Aktif: *{{activeVouchers}}* voucher\n• Total Voucher Terdaftar: *{{totalVouchers}}* voucher\n\n💡 _Diskon toko diterapkan langsung ke seluruh katalog item. Voucher tambahan dapat diklaim pembeli saat konfirmasi order._\n\nSilakan pilih menu manajemen voucher di bawah:",
@@ -283,6 +284,8 @@
         "accountRemove": "🗑️ Hapus Akun",
         "accountRemoveConfirm": "✅ Ya, Hapus",
         "accountBackToList": "⬅️ Daftar Akun",
+        "accountsSelectOne": "⚙️ Pilih Akun",
+        "accountsNextPage": "➡️ Berikutnya ({{next}}/{{total}})",
         "featuredBuyNow": "Beli Sekarang"
     },
     "interactive": {

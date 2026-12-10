@@ -19,7 +19,6 @@ import {
     extractIncomingImageInfo,
     isPrivateChat
 } from "./utils/messageUtils";
-import { buildAdminPanelQuickReply } from "./utils/interactiveBuilders";
 import { computeReconnectDelayMs, MAX_RECONNECT_ATTEMPTS, shouldScheduleReconnect } from "./utils/connectionPolicy";
 import { AdminGroupLogger } from "./handlers/adminLogger";
 
@@ -170,15 +169,7 @@ const botContext: BotContext = {
     async sendList(jid: string, payload: { listMessage: any }) {
         console.log(`[WhatsApp Sending List to ${jid}]: ${payload.listMessage?.title}`);
         if (!isPrivateChat(jid)) {
-            console.warn(`[WhatsApp] List messages are not supported by WhatsApp server in groups (error 479). Converting to Quick Reply buttons for ${jid}...`);
-            const isMaint = stateManager.isMaintenanceMode ? stateManager.isMaintenanceMode() : false;
-            const lang = stateManager.getLanguage(jid);
-            const qr = buildAdminPanelQuickReply(lang, isMaint);
-            if (botContext.sendButtons) {
-                return await botContext.sendButtons(jid, qr);
-            } else {
-                return await botContext.sendText(jid, qr.text);
-            }
+            throw new Error(`List messages are not supported by WhatsApp server in groups (error 479) for ${jid}`);
         }
         return await client.message.send(jid, payload);
     },
