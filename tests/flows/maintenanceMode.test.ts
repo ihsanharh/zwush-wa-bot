@@ -142,32 +142,36 @@ describe("Maintenance Mode & Admin Recognition", () => {
         expect(sentTexts.length).toBe(0);
     });
 
-    it("should allow admins to toggle maintenance mode on and off via interactive buttons in admin group", async () => {
+    it("should enforce maintenance mode state while redirecting legacy btn_admin_maint_* buttons to dashboard", async () => {
         const adminGroupJid = "12345-admin@g.us";
         const adminLid = "28948566155371@lid";
         adminLogger.addAdminParticipants([adminLid]);
         const normalUserJid = "628999888777@s.whatsapp.net";
 
-        // 1. Turn ON maintenance mode in admin group via button
-        await handleIncomingMessage(adminGroupJid, false, "btn_admin_maint_on", ctx, adminLid);
-        expect(state.isMaintenanceMode()).toBe(true);
-        expect(sentTexts[0]?.text).toContain("DIAKTIFKAN");
+        // Ensure initial state is OFF (previous tests persist maintenance=true to disk)
+        state.setMaintenanceMode(false);
 
-        // 2. Normal user gets maintenance notice
+        // 1. Legacy maintenance buttons redirect to web dashboard without mutating state
+        await handleIncomingMessage(adminGroupJid, false, "btn_admin_maint_on", ctx, adminLid);
+        expect(sentTexts[0]?.text).toBe("Admin controls moved to https://dash-ihfeuba.zwush.store");
+        expect(state.isMaintenanceMode()).toBe(false);
+
+        // 2. When maintenance mode is ON via state, normal user gets maintenance notice
         sentTexts = [];
+        state.setMaintenanceMode(true);
         await handleIncomingMessage(normalUserJid, false, "Halo", ctx);
         expect(sentTexts[0]?.text).toContain("PEMELIHARAAN");
 
-        // 3. Turn OFF maintenance mode in admin group via button
+        // 3. Legacy maint_off button also redirects to web dashboard without mutating state
         sentTexts = [];
         await handleIncomingMessage(adminGroupJid, false, "btn_admin_maint_off", ctx, adminLid);
-        expect(state.isMaintenanceMode()).toBe(false);
-        expect(sentTexts[0]?.text).toContain("DINONAKTIFKAN");
+        expect(sentTexts[0]?.text).toBe("Admin controls moved to https://dash-ihfeuba.zwush.store");
+        expect(state.isMaintenanceMode()).toBe(true);
 
-        // 4. Normal user gets normal welcome buttons
+        // 4. When maintenance mode is OFF via state, normal user gets normal welcome buttons
         sentTexts = [];
         sentButtons = [];
-        // Advance time beyond 5s for greeting
+        state.setMaintenanceMode(false);
         state.setLastGreetingAt(normalUserJid, 0);
         await handleIncomingMessage(normalUserJid, false, "Halo", ctx);
         expect(sentButtons.length).toBe(1);

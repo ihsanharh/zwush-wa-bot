@@ -246,6 +246,7 @@
         "fieldTotal": "💰 Total: *Rp {{totalFormatted}}*\n",
         "fieldStatus": "📊 Status: *{{statusBadge}}*",
         "updateStatusHeader": "🔔 *UPDATE STATUS PESANAN — {{storeUpper}}*\n\n",
+        "refundRequestAlert": "💸 *PERMINTAAN REFUND — #{{orderId}}*\n• Item: *{{itemName}}*\n• Gamertag: *{{gamertag}}*\n• Nominal: *{{totalFormatted}}*\n• Sumber: {{source}}\n• Alasan: *{{reason}}*",
         "insufficientTokensAlert": "⚠️ *PERHATIAN ADMIN — RESTOCK TOKEN DIBUTUHKAN!*\n\nPesanan *#{{orderId}}* (*{{itemName}}* untuk Gamertag *{{gamertag}}*) tertahan karena stok token Gibot kurang.\n\n👉 Silakan restock token The Hive, lalu klik tombol *Retry* pada log pesanan di atas ya! 😊",
         "delayedPaymentAlert": "⚠️ *PERHATIAN ADMIN — PEMBAYARAN MASUK SETELAH KEDALUWARSA!*\n\nPesanan *#{{orderId}}* (*{{itemName}}* untuk Gamertag *{{gamertag}}*) menerima pembayaran setelah QR kedaluwarsa (notifikasi MacroDroid terlambat).\n\n👉 Silakan klik tombol *Retry* pada log pesanan di atas untuk memproses pesanan *#{{orderId}}* ke The Hive! 🚀",
         "supportDefaultReasonAttempts": "Gamertag tidak ditemukan di The Hive setelah {{attempts}}x percobaan",

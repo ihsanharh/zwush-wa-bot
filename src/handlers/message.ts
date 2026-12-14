@@ -20,17 +20,26 @@ import {
     isLiveChatActive,
     isAwaitingSupportConfirmation,
     handleSupportConfirmation,
-    startUserLiveChat
+    startUserLiveChat,
+    resolveSupportTicket
 } from "../flows/supportFlow";
-import { handleAdminAction } from "./adminActions";
-import { handleAdminVoucherTextInput } from "./adminVouchers";
-import { handleAdminFeaturedInput } from "./adminFeatured";
 import type { IncomingImageAttachment } from "../types";
-import {
-    buildAdminPanelMenu,
-    buildAdminPanelQuickReply,
-    buildWelcomeButtons
-} from "../utils/interactiveBuilders";
+import { buildWelcomeButtons } from "../utils/interactiveBuilders";
+
+const LEGACY_ADMIN_REDIRECT_TEXT = "Admin controls moved to https://dash-ihfeuba.zwush.store";
+
+function isSupportSolvedAction(trimmed: string): boolean {
+    return trimmed.startsWith("btn_admin_solved_") || trimmed.startsWith("admin_solved_");
+}
+
+function isLegacyAdminAction(trimmed: string): boolean {
+    return (
+        trimmed.startsWith("btn_admin_") ||
+        trimmed.startsWith("admin_panel") ||
+        trimmed.startsWith("admin_account_") ||
+        /^admin_(paid|done|reprocess|retry_same|cancel|refund)_/.test(trimmed)
+    );
+}
 
 // Re-exports for backward compatibility
 export {
@@ -78,18 +87,16 @@ export async function handleIncomingMessage(
     bodyText?: string,
     ctx?: BotContext,
     participant?: string,
-    timestampSeconds?: number,
-    quotedMessageId?: string,
-    mentionedJidsList?: string[],
-    incomingImage?: IncomingImageAttachment
+    _timestampSeconds?: number,
+    _quotedMessageId?: string,
+    _mentionedJidsList?: string[],
+    _incomingImage?: IncomingImageAttachment
 ): Promise<void> {
     let remoteJid: string | undefined;
     let fromMe = false;
     let text = "";
     let context: BotContext;
     let part = participant;
-    let quotedId = quotedMessageId;
-    let mentionedJids: string[] = mentionedJidsList || [];
 
     if (typeof remoteJidOrEvent === "string") {
         remoteJid = remoteJidOrEvent;
@@ -107,16 +114,10 @@ export async function handleIncomingMessage(
         part = ev?.key?.participant || ev?.participant;
         text = extractMessageText(ev?.message) || "";
         context = fromMeOrCtx as BotContext;
-        if (!quotedId) {
-            quotedId = extractQuotedMessageId(ev?.message);
-        }
-        if (mentionedJids.length === 0) {
-            mentionedJids = extractMentionedJids(ev?.message);
-        }
     }
 
     if (!remoteJid || !context) return;
-    if ((!text || !text.trim()) && !incomingImage) return;
+    if (!text || !text.trim()) return;
 
     const userKey = remoteJid.endsWith("@g.us")
         ? `${remoteJid}:${part || remoteJid}`
@@ -128,9 +129,7 @@ export async function handleIncomingMessage(
             fromMe,
             text,
             context,
-            part,
-            mentionedJids,
-            incomingImage
+            part
         )
     );
 }
@@ -140,9 +139,7 @@ async function handleIncomingMessageInternal(
     fromMe: boolean,
     bodyText: string,
     ctx: BotContext,
-    participant?: string,
-    mentionedJids: string[] = [],
-    incomingImage?: IncomingImageAttachment
+    participant?: string
 ): Promise<void> {
     const isGroup = remoteJid.endsWith("@g.us");
     if (!isPrivateChat(remoteJid) && !isGroup) {
@@ -150,7 +147,7 @@ async function handleIncomingMessageInternal(
     }
 
     const trimmed = bodyText.trim();
-    if (!trimmed && !incomingImage) return;
+    if (!trimmed) return;
 
     const effectiveSender = isGroup ? (participant || remoteJid) : remoteJid;
 
@@ -172,14 +169,6 @@ async function handleIncomingMessageInternal(
     // If message comes from Admin Group, register the participant as an authorized admin for private chat
     if (isGroup && ctx.adminLogger && remoteJid === ctx.adminLogger.getAdminGroupJid() && participant) {
         ctx.adminLogger.addAdminUser(participant);
-    }
-
-    // Drop captionless images unless sender is an admin actively uploading a featured bundle image in this chat
-    if (!trimmed && incomingImage) {
-        const featStep = isAdmin ? ctx.state.getAdminFeaturedStep?.(effectiveSender, remoteJid) : undefined;
-        if (featStep !== "ADMIN_AWAITING_FEATURED_IMAGE") {
-            return;
-        }
     }
 
     // Maintenance Mode enforcement: lock non-admins out while admins bypass normally
@@ -207,100 +196,18 @@ async function handleIncomingMessageInternal(
             remoteJid === adminGroupJid ||
             remoteJid === logGroupJid;
 
-        if (!isAuthorizedGroup || !participant) {
+        if (!isAuthorizedGroup || !participant || !isAdmin) {
             return;
         }
 
-        if (isAdmin && (trimmed.startsWith("admin_") || trimmed.startsWith("btn_admin_") || trimmed.startsWith("cmd_"))) {
-            const handledAdminAction = await handleAdminAction(
-                remoteJid,
-                trimmed,
-                effectiveSender,
-                true,
-                userLang,
-                ctx
-            );
-            if (handledAdminAction) return;
-        }
-
-        const adminOrderCmdMatch = isAdmin ? trimmed.match(/^\/(cancel|refund)\s+#?((?:ORD|SIM)-[A-Z0-9-]{4,24})(?:\s+(.+))?$/i) : null;
-        if (adminOrderCmdMatch && adminOrderCmdMatch[1] && adminOrderCmdMatch[2]) {
-            const cmdType = adminOrderCmdMatch[1].toLowerCase();
-            const customPayload = adminOrderCmdMatch[3] ? adminOrderCmdMatch[3].trim().slice(0, 200) : "";
-            const targetAction = customPayload
-                ? `btn_admin_${cmdType}_${adminOrderCmdMatch[2].toUpperCase()}::${customPayload}`
-                : `btn_admin_${cmdType}_${adminOrderCmdMatch[2].toUpperCase()}`;
-            await handleAdminAction(
-                remoteJid,
-                targetAction,
-                effectiveSender,
-                true,
-                userLang,
-                ctx
-            );
+        if (isSupportSolvedAction(trimmed)) {
+            await resolveSupportTicket(remoteJid, trimmed, effectiveSender, true, ctx);
             return;
         }
 
-        if (isAdmin) {
-            const adminStep = ctx.state.getAdminVoucherStep
-                ? ctx.state.getAdminVoucherStep(effectiveSender, remoteJid)
-                : ctx.state.getSession(effectiveSender).step;
-            if (adminStep && adminStep.startsWith("ADMIN_AWAITING_VOUCHER_")) {
-                const handledVoucherInput = await handleAdminVoucherTextInput(
-                    remoteJid,
-                    trimmed,
-                    effectiveSender,
-                    true,
-                    userLang,
-                    ctx
-                );
-                if (handledVoucherInput) return;
-            }
-
-            const featuredStep = ctx.state.getAdminFeaturedStep?.(effectiveSender, remoteJid);
-            if (featuredStep && featuredStep.startsWith("ADMIN_AWAITING_FEATURED_")) {
-                const handledFeaturedInput = await handleAdminFeaturedInput(
-                    remoteJid,
-                    trimmed,
-                    effectiveSender,
-                    true,
-                    userLang,
-                    ctx,
-                    incomingImage
-                );
-                if (handledFeaturedInput) return;
-            }
-        }
-
-        if (!isAdmin) {
+        if (isLegacyAdminAction(trimmed)) {
+            await ctx.sendText(remoteJid, LEGACY_ADMIN_REDIRECT_TEXT);
             return;
-        }
-
-        const isAdminGroup = !adminGroupJid || remoteJid === adminGroupJid;
-        if (isAdminGroup) {
-            const isMention = trimmed === "@" || isBotMentioned(trimmed, mentionedJids, ctx.botJid, ctx.botLid);
-            if (isMention) {
-                const isMaint = ctx.state.isMaintenanceMode ? ctx.state.isMaintenanceMode() : false;
-                try {
-                    if (ctx.sendList) {
-                        await ctx.sendList(remoteJid, buildAdminPanelMenu(userLang, isMaint));
-                    } else if (ctx.sendButtons) {
-                        await ctx.sendButtons(remoteJid, buildAdminPanelQuickReply(userLang, isMaint));
-                    } else {
-                        const qr = buildAdminPanelQuickReply(userLang, isMaint);
-                        await ctx.sendText(remoteJid, qr.text, [effectiveSender]);
-                    }
-                } catch (err) {
-                    console.error("[Admin Panel] Failed to send list menu, falling back to quick reply / text:", err);
-                    if (ctx.sendButtons) {
-                        await ctx.sendButtons(remoteJid, buildAdminPanelQuickReply(userLang, isMaint));
-                    } else {
-                        const qr = buildAdminPanelQuickReply(userLang, isMaint);
-                        await ctx.sendText(remoteJid, qr.text, [effectiveSender]);
-                    }
-                }
-                return;
-            }
         }
 
         return;
@@ -341,49 +248,14 @@ async function handleIncomingMessageInternal(
         return;
     }
 
-    // Admin actions & wizards in private chat for authorized admins
-    if (isAdmin) {
-        if (trimmed.startsWith("admin_") || trimmed.startsWith("btn_admin_") || trimmed.startsWith("cmd_")) {
-            const handledAdmin = await handleAdminAction(remoteJid, trimmed, remoteJid, false, userLang, ctx);
-            if (handledAdmin) return;
-        }
-        const dmOrderCmdMatch = trimmed.match(/^\/(cancel|refund)\s+#?((?:ORD|SIM)-[A-Z0-9-]{4,24})(?:\s+(.+))?$/i);
-        if (dmOrderCmdMatch && dmOrderCmdMatch[1] && dmOrderCmdMatch[2]) {
-            const cmdType = dmOrderCmdMatch[1].toLowerCase();
-            const customPayload = dmOrderCmdMatch[3] ? dmOrderCmdMatch[3].trim().slice(0, 200) : "";
-            const targetAction = customPayload
-                ? `btn_admin_${cmdType}_${dmOrderCmdMatch[2].toUpperCase()}::${customPayload}`
-                : `btn_admin_${cmdType}_${dmOrderCmdMatch[2].toUpperCase()}`;
-            await handleAdminAction(
-                remoteJid,
-                targetAction,
-                remoteJid,
-                false,
-                userLang,
-                ctx
-            );
-            return;
-        }
-        const adminStep = ctx.state.getAdminVoucherStep
-            ? ctx.state.getAdminVoucherStep(remoteJid, remoteJid)
-            : ctx.state.getSession(remoteJid).step;
-        if (adminStep && adminStep.startsWith("ADMIN_AWAITING_VOUCHER_")) {
-            const handledVoucher = await handleAdminVoucherTextInput(remoteJid, trimmed, remoteJid, false, userLang, ctx);
-            if (handledVoucher) return;
-        }
-        const featuredStep = ctx.state.getAdminFeaturedStep?.(effectiveSender, remoteJid);
-        if (featuredStep && featuredStep.startsWith("ADMIN_AWAITING_FEATURED_")) {
-            const handledFeatured = await handleAdminFeaturedInput(
-                remoteJid,
-                trimmed,
-                remoteJid,
-                false,
-                userLang,
-                ctx,
-                incomingImage
-            );
-            if (handledFeatured) return;
-        }
+    // Support solved or legacy admin button fallback in private chat
+    if (isAdmin && isSupportSolvedAction(trimmed)) {
+        await resolveSupportTicket(remoteJid, trimmed, remoteJid, false, ctx);
+        return;
+    }
+    if (isLegacyAdminAction(trimmed)) {
+        await ctx.sendText(remoteJid, LEGACY_ADMIN_REDIRECT_TEXT);
+        return;
     }
 
     // Language switch quick-reply button

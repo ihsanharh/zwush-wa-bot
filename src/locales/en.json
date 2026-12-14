@@ -246,6 +246,7 @@
         "fieldTotal": "💰 Total: *Rp {{totalFormatted}}*\n",
         "fieldStatus": "📊 Status: *{{statusBadge}}*",
         "updateStatusHeader": "🔔 *ORDER STATUS UPDATE — {{storeUpper}}*\n\n",
+        "refundRequestAlert": "💸 *REFUND REQUEST — #{{orderId}}*\n• Item: *{{itemName}}*\n• Gamertag: *{{gamertag}}*\n• Amount: *{{totalFormatted}}*\n• Source: {{source}}\n• Reason: *{{reason}}*",
         "insufficientTokensAlert": "⚠️ *ADMIN ATTENTION — TOKEN RESTOCK NEEDED!*\n\nOrder *#{{orderId}}* (*{{itemName}}* for Gamertag *{{gamertag}}*) is held because Gibot is out of gift tokens.\n\n👉 Please restock The Hive tokens, then click the *Retry* button on the order log above! 😊",
         "delayedPaymentAlert": "⚠️ *ADMIN ATTENTION — DELAYED PAYMENT RECEIVED AFTER EXPIRY!*\n\nOrder *#{{orderId}}* (*{{itemName}}* for Gamertag *{{gamertag}}*) received payment after QR expiration (delayed MacroDroid notification).\n\n👉 Please click the *Retry* button on the order log above to process order *#{{orderId}}* to The Hive! 🚀",
         "supportDefaultReasonAttempts": "Gamertag not found on The Hive after {{attempts}} attempts",
