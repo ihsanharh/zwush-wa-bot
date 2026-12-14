@@ -150,4 +150,19 @@ describe("Message Handler (Live Chat Support, ORD-* Lookup, Legacy Admin Fallbac
         expect(sentTexts.some((m) => m.jid === customerJid && m.text.includes("SELESAI"))).toBe(true);
         expect(sentTexts.some((m) => m.jid === adminGroupJid && m.text.includes("LIVE CHAT DISELESAIKAN"))).toBe(true);
     });
+
+    it("ignores empty and whitespace-only messages safely without throwing", async () => {
+        await handleIncomingMessage(customerJid, false, "", ctx);
+        await handleIncomingMessage(customerJid, false, "   \n\t  ", ctx);
+        await handleIncomingMessage(
+            {
+                key: { remoteJid: customerJid, fromMe: false },
+                message: { conversation: "   " }
+            },
+            ctx
+        );
+        expect(sentTexts.length).toBe(0);
+        expect(sentButtons.length).toBe(0);
+        expect(sentLists.length).toBe(0);
+    });
 });

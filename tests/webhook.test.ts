@@ -479,13 +479,15 @@ describe("Webhook Server", () => {
         expect(json.success).toBe(true);
         expect(json.notified).toBe(true);
         expect(onCatalogSynced).toHaveBeenCalledTimes(1);
-        expect(sentButtonsList.length).toBe(1);
-        expect(sentButtonsList[0]?.jid).toBe("120363413508967055@g.us");
-        expect(sentButtonsList[0]?.payload.text).toContain("SINKRONISASI KATALOG SELESAI");
-        expect(sentButtonsList[0]?.payload.text).toContain("52 item");
-        expect(sentButtonsList[0]?.payload.text).toContain("Spring Dragon Pet");
-        expect(sentButtonsList[0]?.payload.text).toContain("Galaxy Hat");
-        expect(sentButtonsList[0]?.payload.text).toContain("44 Token");
+        expect(sentButtonsList.length).toBe(0);
+        expect(sentMessages.length).toBe(1);
+        expect(sentMessages[0]?.jid).toBe("120363413508967055@g.us");
+        expect(sentMessages[0]?.text).toContain("SINKRONISASI KATALOG SELESAI");
+        expect(sentMessages[0]?.text).toContain("52 item");
+        expect(sentMessages[0]?.text).toContain("Spring Dragon Pet");
+        expect(sentMessages[0]?.text).toContain("Galaxy Hat");
+        expect(sentMessages[0]?.text).toContain("44 Token");
+        expect(sentMessages[0]?.text).toContain("https://dash-ihfeuba.zwush.store");
     });
 
     it("POST /webhook/catalog-sync should fallback to adminGroupJid when notifyJid is omitted", async () => {
@@ -558,11 +560,14 @@ describe("Webhook Server", () => {
         expect(sentMessages[0]?.text).toContain("Connection timed out after 1 attempt");
     });
 
-    it("POST /webhook/account-login should notify success and failure", async () => {
+    it("POST /webhook/account-login should send read-only text on success and failure", async () => {
+        const sentMessages: Array<{ jid: string; text: string }> = [];
         const sentButtonsList: Array<{ jid: string; payload: any }> = [];
         const app = createWebhookApp({
             sender: {
-                sendMessage: mock(async () => {}),
+                sendMessage: mock(async (jid: string, text: string) => {
+                    sentMessages.push({ jid, text });
+                }),
                 sendButtons: mock(async (jid: string, payload: any) => {
                     sentButtonsList.push({ jid, payload });
                 })
@@ -583,8 +588,10 @@ describe("Webhook Server", () => {
             })
         });
         expect(okRes.status).toBe(200);
-        expect(sentButtonsList[0]?.payload.text).toContain("ZwushGift03");
-        expect(sentButtonsList[0]?.payload.text).toContain("12 Token");
+        expect(sentButtonsList.length).toBe(0);
+        expect(sentMessages[0]?.text).toContain("ZwushGift03");
+        expect(sentMessages[0]?.text).toContain("12 Token");
+        expect(sentMessages[0]?.text).toContain("https://dash-ihfeuba.zwush.store");
 
         const failRes = await app.request("/webhook/account-login", {
             method: "POST",
@@ -598,7 +605,9 @@ describe("Webhook Server", () => {
             })
         });
         expect(failRes.status).toBe(200);
-        expect(sentButtonsList[1]?.payload.text).toContain("Login timed out");
+        expect(sentButtonsList.length).toBe(0);
+        expect(sentMessages[1]?.text).toContain("Login timed out");
+        expect(sentMessages[1]?.text).toContain("https://dash-ihfeuba.zwush.store");
     });
 
     it("logs full web order lifecycle (PENDING_PAYMENT -> QUEUED -> SUCCESS) identically in ZwushLogs without leaking WA QR/guest spam", async () => {

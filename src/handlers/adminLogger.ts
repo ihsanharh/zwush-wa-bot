@@ -342,13 +342,14 @@ export class AdminGroupLogger {
             typeof info.totalNominal === "number" && info.totalNominal > 0
                 ? formatRupiah(info.totalNominal)
                 : "Rp -";
-        const refundText =
-            `💸 *PERMINTAAN REFUND — #${info.orderId}*\n` +
-            `• Item: *${info.itemName || "-"}*\n` +
-            `• Gamertag: *${info.gamertag || "-"}*\n` +
-            `• Nominal: *${totalFormatted}*\n` +
-            `• Sumber: ${info.source || "Web"}\n` +
-            `• Alasan: *${info.reason || "-"}*`;
+        const refundText = t("adminLog.refundRequestAlert", "id", {
+            orderId: info.orderId,
+            itemName: info.itemName || "-",
+            gamertag: info.gamertag || "-",
+            totalFormatted,
+            source: info.source || "Web",
+            reason: info.reason || "-"
+        });
         const existingKey = this.orders.get(info.orderId)?.messageKey;
         try {
             await this.sender.sendMessage(

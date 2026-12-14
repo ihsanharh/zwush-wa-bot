@@ -7,10 +7,7 @@ import {
     t,
     type Language
 } from "../i18n";
-import {
-    buildUserOrderFailureButtons,
-    buildQuickReplyPayload
-} from "../utils/interactiveBuilders";
+import { buildUserOrderFailureButtons } from "../utils/interactiveBuilders";
 
 export { formatStatusNotification };
 
@@ -255,38 +252,14 @@ export function createWebhookApp(
                 msg += t("admin.syncWebhookFooter", "id");
 
                 if (targetJid) {
-                    if (sender.sendButtons) {
-                        try {
-                            const payload = buildQuickReplyPayload(msg, [
-                                { id: "admin_panel_balance", text: t("interactive.adminBtnBalance", "id") },
-                                { id: "btn_admin_panel", text: t("buttons.adminPanel", "id") }
-                            ]);
-                            await sender.sendButtons(targetJid, payload);
-                        } catch (btnErr) {
-                            console.warn("[Webhook] Failed to send catalog sync buttons, falling back to text:", btnErr);
-                            await sender.sendMessage(targetJid, msg);
-                        }
-                    } else {
-                        await sender.sendMessage(targetJid, msg);
-                    }
+                    await sender.sendMessage(targetJid, `${msg}\n\n🔗 Dashboard: https://dash-ihfeuba.zwush.store`);
                 }
             } else {
                 const msg = t("admin.syncWebhookFailed", "id", {
                     error: body.error || t("admin.unknownError", "id")
                 });
                 if (targetJid) {
-                    if (sender.sendButtons) {
-                        try {
-                            const payload = buildQuickReplyPayload(msg, [
-                                { id: "admin_panel_sync", text: t("interactive.adminBtnSync", "id") }
-                            ]);
-                            await sender.sendButtons(targetJid, payload);
-                        } catch {
-                            await sender.sendMessage(targetJid, msg);
-                        }
-                    } else {
-                        await sender.sendMessage(targetJid, msg);
-                    }
+                    await sender.sendMessage(targetJid, `${msg}\n\n🔗 Dashboard: https://dash-ihfeuba.zwush.store`);
                 }
             }
 
@@ -330,35 +303,12 @@ export function createWebhookApp(
                     tokens: body.tokens ?? 0,
                     costumeTokens: body.costumeTokens ?? 0
                 });
-                if (sender.sendButtons) {
-                    try {
-                        const payload = buildQuickReplyPayload(msg, [
-                            { id: "admin_panel_accounts", text: t("buttons.accountsManage", "id") },
-                            { id: "btn_admin_panel", text: t("buttons.adminPanel", "id") }
-                        ]);
-                        await sender.sendButtons(targetJid, payload);
-                    } catch {
-                        await sender.sendMessage(targetJid, msg);
-                    }
-                } else {
-                    await sender.sendMessage(targetJid, msg);
-                }
+                await sender.sendMessage(targetJid, `${msg}\n\n🔗 Dashboard: https://dash-ihfeuba.zwush.store`);
             } else {
                 const msg = t("admin.accountLoginWebhookFailed", "id", {
                     error: body.error || t("admin.unknownError", "id")
                 });
-                if (sender.sendButtons) {
-                    try {
-                        const payload = buildQuickReplyPayload(msg, [
-                            { id: "admin_account_add", text: t("buttons.accountsRetryLogin", "id") }
-                        ]);
-                        await sender.sendButtons(targetJid, payload);
-                    } catch {
-                        await sender.sendMessage(targetJid, msg);
-                    }
-                } else {
-                    await sender.sendMessage(targetJid, msg);
-                }
+                await sender.sendMessage(targetJid, `${msg}\n\n🔗 Dashboard: https://dash-ihfeuba.zwush.store`);
             }
 
             return c.json({ success: true, notified: true });

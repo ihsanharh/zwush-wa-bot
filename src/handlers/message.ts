@@ -147,7 +147,7 @@ async function handleIncomingMessageInternal(
     }
 
     const trimmed = bodyText.trim();
-    if (!trimmed && !incomingImage) return;
+    if (!trimmed) return;
 
     const effectiveSender = isGroup ? (participant || remoteJid) : remoteJid;
 
@@ -169,11 +169,6 @@ async function handleIncomingMessageInternal(
     // If message comes from Admin Group, register the participant as an authorized admin for private chat
     if (isGroup && ctx.adminLogger && remoteJid === ctx.adminLogger.getAdminGroupJid() && participant) {
         ctx.adminLogger.addAdminUser(participant);
-    }
-
-    // Drop captionless images cleanly without triggering greeting flows
-    if (!trimmed) {
-        return;
     }
 
     // Maintenance Mode enforcement: lock non-admins out while admins bypass normally
