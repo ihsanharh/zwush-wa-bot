@@ -24,24 +24,16 @@ describe("AdminGroupLogger", () => {
             platformUserId: "628999@s.whatsapp.net"
         });
 
-        expect(sentCalls.length).toBe(2);
-        // 1. First call: Main Order Log Message
+        expect(sentCalls.length).toBe(1);
+        // 1. Read-only Order Log Message (no follow-up admin action buttons)
         expect(sentCalls[0]?.jid).toBe("group@g.us");
+        expect(typeof sentCalls[0]?.content).toBe("string");
         expect(sentCalls[0]?.content).toContain("ORDER BARU");
         expect(sentCalls[0]?.content).toContain("#ORD-123");
         expect(sentCalls[0]?.content).toContain("Dragon Pet");
         expect(sentCalls[0]?.content).toContain("Steve123");
         expect(sentCalls[0]?.content).toContain("25.012");
         expect(sentCalls[0]?.content).toContain("Menunggu Pembayaran");
-
-        // 2. Second call: Follow-up message quoting the log message with Paid, Done, and Cancel action buttons
-        expect(sentCalls[1]?.jid).toBe("group@g.us");
-        expect(sentCalls[1]?.options?.quote).toEqual(mockKey);
-        const buttons = sentCalls[1]?.content?.interactiveMessage?.nativeFlowMessage?.buttons;
-        expect(buttons.length).toBe(3);
-        expect(buttons[0]?.buttonParamsJson).toContain("btn_admin_paid_ORD-123");
-        expect(buttons[1]?.buttonParamsJson).toContain("btn_admin_done_ORD-123");
-        expect(buttons[2]?.buttonParamsJson).toContain("btn_admin_cancel_ORD-123");
     });
 
     it("should edit group message when order status changes", async () => {
@@ -220,7 +212,7 @@ describe("AdminGroupLogger", () => {
         expect(logger.getLogGroupJid()).toBe("logs@g.us");
         expect(logger.getAdminGroupJid()).toBe("admins@g.us");
 
-        // Order logs go to log group only (log card + quoted buttons)
+        // Order logs go to log group only (read-only log card, no buttons)
         await logger.logNewOrder({
             orderId: "ORD-SPLIT-1",
             itemName: "Dragon Pet",
@@ -228,7 +220,7 @@ describe("AdminGroupLogger", () => {
             totalNominal: 25012,
             platformUserId: "628999@s.whatsapp.net"
         });
-        expect(sentJids).toEqual(["logs@g.us", "logs@g.us"]);
+        expect(sentJids).toEqual(["logs@g.us"]);
 
         // Insufficient tokens alert broadcasts to both admin and log groups
         sentJids.length = 0;
@@ -241,15 +233,18 @@ describe("AdminGroupLogger", () => {
         expect(sentJids).toContain("logs@g.us");
     });
 
-    it("should send quoted retry button when order fails or is held", async () => {
+    it("should update log card in-place without sending retry buttons when order fails or is held", async () => {
         const sentCalls: Array<{ jid: string; content: any; options?: any }> = [];
+        const editedTexts: string[] = [];
         const mockKey = { id: "msg_log_fail", remoteJid: "log@g.us", fromMe: true };
         const mockSender: GroupMessageSender = {
             sendMessage: mock(async (jid: string, content: any, options?: any) => {
                 sentCalls.push({ jid, content, options });
                 return { key: mockKey };
             }),
-            editMessage: mock(async () => {})
+            editMessage: mock(async (_jid: string, _key: any, newText: string) => {
+                editedTexts.push(newText);
+            })
         };
 
         const logger = new AdminGroupLogger("log@g.us", mockSender);
@@ -264,10 +259,9 @@ describe("AdminGroupLogger", () => {
         sentCalls.length = 0;
         await logger.updateOrderStatus("ORD-FAIL-1", "FAILED", { failureReason: "Gagal menghubungkan ke Hive" });
 
-        expect(sentCalls.length).toBe(1);
-        expect(sentCalls[0]?.options?.quote).toEqual(mockKey);
-        const btn = sentCalls[0]?.content?.interactiveMessage?.nativeFlowMessage?.buttons[0];
-        expect(btn?.buttonParamsJson).toContain("btn_admin_reprocess_ORD-FAIL-1");
+        expect(sentCalls.length).toBe(0);
+        expect(editedTexts.length).toBe(1);
+        expect(editedTexts[0]).toContain("Gagal: Gagal menghubungkan ke Hive");
     });
 
     it("should send support request with solved button", async () => {
@@ -329,10 +323,10 @@ describe("AdminGroupLogger", () => {
             platformUserId: "web:6281234567890",
             totalNominal: 64111,
         });
-        expect(sentCalls.length).toBe(3);
-        expect(sentCalls[2]?.content).toContain("ORDER BARU");
-        expect(sentCalls[2]?.content).toContain("wa.me/6281234567890 (+6281234567890)");
-        expect(sentCalls[2]?.content).toContain("64.111");
+        expect(sentCalls.length).toBe(2);
+        expect(sentCalls[1]?.content).toContain("ORDER BARU");
+        expect(sentCalls[1]?.content).toContain("wa.me/6281234567890 (+6281234567890)");
+        expect(sentCalls[1]?.content).toContain("64.111");
 
         // Subsequent update edits ORD-WEB2 in-place
         await logger.updateOrderStatus("ORD-WEB2", "SUCCESS", {
@@ -346,7 +340,7 @@ describe("AdminGroupLogger", () => {
         expect(editedTexts[0]).toContain("Selesai Dikirim (COMPLETED)");
     });
 
-    it("should send Selesai Refund button on notifyRefundRequest, paid CANCELLED updates, and update card on REFUNDED", async () => {
+    it("should send read-only text on notifyRefundRequest, paid CANCELLED updates without buttons, and update card on REFUNDED", async () => {
         const sentCalls: Array<{ jid: string; content: any; options?: any }> = [];
         const editedTexts: string[] = [];
         const mockSender: GroupMessageSender = {
@@ -380,21 +374,24 @@ describe("AdminGroupLogger", () => {
 
         const refundReqCall = sentCalls[sentCalls.length - 1];
         expect(refundReqCall?.jid).toBe("logs@g.us");
-        expect(refundReqCall?.content?.interactiveMessage?.nativeFlowMessage?.buttons?.[0]?.buttonParamsJson).toContain(
-            "btn_admin_refund_ORD-RF1"
-        );
+        expect(typeof refundReqCall?.content).toBe("string");
+        expect(refundReqCall?.content).toContain("PERMINTAAN REFUND");
+        expect(refundReqCall?.content).toContain("#ORD-RF1");
+        expect(refundReqCall?.content).toContain("Void Bundle");
+        expect(refundReqCall?.content).toContain("zwush");
+        expect(refundReqCall?.content).toContain("77.723");
+        expect(refundReqCall?.content).toContain("Item sudah dimiliki");
         expect(refundReqCall?.options?.quote?.id).toBe("msg_1");
 
-        // Paid admin cancel triggers follow-up Selesai Refund button
+        const callsBeforeCancel = sentCalls.length;
+        // Paid admin cancel updates card in-place without sending follow-up refund button
         await logger.updateOrderStatus("ORD-RF1", "CANCELLED", {
             paid: true,
             skipRefundButton: false,
             failureReason: "[Dibatalkan oleh Admin] Manual refund",
         });
-        const paidCancelBtnCall = sentCalls[sentCalls.length - 1];
-        expect(paidCancelBtnCall?.content?.interactiveMessage?.nativeFlowMessage?.buttons?.[0]?.buttonParamsJson).toContain(
-            "btn_admin_refund_ORD-RF1"
-        );
+        expect(sentCalls.length).toBe(callsBeforeCancel);
+        expect(editedTexts[editedTexts.length - 1]).toContain("Dibatalkan");
 
         // REFUNDED status updates the main card in-place
         await logger.updateOrderStatus("ORD-RF1", "REFUNDED");

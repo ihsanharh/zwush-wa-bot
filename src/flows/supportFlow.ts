@@ -1,6 +1,7 @@
 import type { BotContext } from "../handlers/message";
 import { t, type Language } from "../i18n";
 import { config } from "../config";
+import { extractPhoneNumber } from "../utils/messageUtils";
 
 export function isLiveChatActive(remoteJid: string, ctx: BotContext): boolean {
     const session = ctx.state.getSession(remoteJid);
@@ -75,5 +76,69 @@ export async function handleSupportConfirmation(
     }
 
     // Zero-Text Policy: ignore free-form manual text; user must interact via buttons
+    return true;
+}
+
+/**
+ * Resolves an active live chat ticket when an admin taps Solved in the admin group.
+ */
+export async function resolveSupportTicket(
+    remoteJid: string,
+    actionId: string,
+    effectiveSender: string,
+    isGroup: boolean,
+    ctx: BotContext
+): Promise<boolean> {
+    const mentions = isGroup && effectiveSender ? [effectiveSender] : undefined;
+    const cleanSenderPhone = extractPhoneNumber(effectiveSender);
+    const senderTag = cleanSenderPhone ? `@${cleanSenderPhone}` : "Admin";
+    const rawTarget = actionId.replace(/^(btn_)?admin_solved_/, "").trim();
+
+    let matched = ctx.state.findLiveChatUser(rawTarget);
+
+    if (!matched && rawTarget && ctx.client?.getOrderStatus) {
+        try {
+            const cleanOrderId = rawTarget.replace(/^#/, "");
+            const orderRes = await ctx.client.getOrderStatus(cleanOrderId);
+            if (orderRes?.platformUserId) {
+                matched = {
+                    jid: orderRes.platformUserId,
+                    session: ctx.state.getSession(orderRes.platformUserId)
+                };
+            }
+        } catch {
+            // ignore
+        }
+    }
+
+    if (!matched && !rawTarget) {
+        const activeList = ctx.state.getAllActiveLiveChats();
+        if (activeList.length === 1 && activeList[0]) {
+            matched = { jid: activeList[0].jid, session: ctx.state.getSession(activeList[0].jid) };
+        }
+    }
+
+    if (!matched) {
+        await ctx.sendText(remoteJid, t("admin.ticketSolvedNotFound", "id", { target: rawTarget }), mentions);
+        return true;
+    }
+
+    const targetJid = matched.jid;
+    ctx.state.endLiveChat(targetJid);
+
+    const targetLang = ctx.state.getLanguage(targetJid);
+    const buyerClosing = t("admin.solvedBuyerClosing", targetLang, { store: config.STORE_NAME });
+    try {
+        await ctx.sendText(targetJid, buyerClosing);
+    } catch (err) {
+        console.warn(`[supportFlow] Failed to send closing text to ${targetJid}:`, err);
+    }
+
+    const cleanPhone = extractPhoneNumber(targetJid);
+    await ctx.sendText(
+        remoteJid,
+        t("admin.ticketSolvedSummary", "id", { phone: cleanPhone, senderTag }),
+        mentions
+    );
     return true;
 }
