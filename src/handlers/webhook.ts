@@ -11,6 +11,8 @@ import { buildUserOrderFailureButtons } from "../utils/interactiveBuilders";
 
 export { formatStatusNotification };
 
+const BUYER_SILENT_STATUSES = new Set<string>(["PENDING_PAYMENT", "QUEUED", "GIFTING"]);
+
 export interface BotMessageSender {
     sendMessage(jid: string, text: string): Promise<void>;
     sendButtons?(jid: string, payload: any): Promise<any>;
@@ -123,8 +125,8 @@ export function createWebhookApp(
                 }
             }
 
-            // 3. Skip buyer notification if silent mode, PENDING_PAYMENT creation log, or Web guest without WA number
-            if (body.silent || body.status === "PENDING_PAYMENT") {
+            // 3. Skip buyer notification if silent mode, intermediate statuses (PENDING_PAYMENT/QUEUED/GIFTING), or Web guest without WA number
+            if (body.silent || BUYER_SILENT_STATUSES.has(body.status)) {
                 console.log(`[Webhook Silent] Skipping buyer notification for order #${body.orderId} (${body.status})`);
                 return c.json({ success: true, silent: true });
             }

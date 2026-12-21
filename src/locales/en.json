@@ -26,6 +26,21 @@
         "INELIGIBLE_UPGRADE": "❌ *UPGRADE REJECTED BY THE HIVE!*\n\nOrder *#{{orderId}}* (*{{itemName}}*) could not be delivered because Gamertag *{{gamertag}}* does not have an active Hive+ rank on The Hive (requires 22 full tokens).\n\nDon't worry, your payment is 100% safe! 😊\n👉 Please tap *Start Live Chat* below to pay the difference for Full Ultimate Rank or request a full refund!",
         "DELAYED_PAYMENT": "⚠️ *PAYMENT RECEIVED (AWAITING VERIFICATION)*\n\nHello! We have received your payment for order *#{{orderId}}* (*{{itemName}}*).\n\nHowever, because the payment notification arrived after the QR time limit, your order is currently awaiting admin verification before in-game gifting.\n\nDon't worry, your payment is 100% safe! Our admin will process your order shortly. 😊\n_Reply here or start Live Chat if you need admin assistance._"
     },
+    "receipt": {
+        "header": "=== {{storeUpper}} — RECEIPT ===",
+        "dateLabel": "Date         : {{date}}",
+        "statusDone": "Status       : DELIVERED (GIFT SENT)",
+        "hivePrice": "Hive Price   : {{amount}}",
+        "itemPrice": "Item Price   : {{amount}}",
+        "storeDisc": "Store Disc.  : - {{amount}} (-{{pct}}%)",
+        "voucherAppliedFallback": "Applied",
+        "credit": "Order Credit : - {{amount}}",
+        "uniqueCode": "Unique Code  : + {{amount}}",
+        "total": "Total Paid   : {{amount}} (QRIS)",
+        "saved": "Total Saved  : {{amount}} ({{pct}}%)",
+        "footer1": "Delivered automatically via The Hive in-game Gift.",
+        "footer2": "Keep this Order ID to check order history."
+    },
     "support": {
         "activeLiveMsg": "✅ *LIVE CHAT MODE ACTIVE* 👤💬\n\nYou are now connected to *Admin Live Chat* mode.\nOur human admin will reply directly to your messages in this WhatsApp chat as soon as possible.\n\n⚠️ *Note:* Automated bot replies are paused during this live chat session.\n\nPlease send your questions or order details below! 🙏",
         "cancelledNotice": "💡 Live chat cancelled. Our automated support bot is active again 😊\nTo purchase The Hive items, please visit *{{storeUrl}}*.",

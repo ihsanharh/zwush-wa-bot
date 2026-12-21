@@ -3,6 +3,7 @@ import {
     t,
     formatRupiah,
     formatCurrency,
+    formatFinalReceipt,
     formatStatusNotification,
     formatStatusText
 } from "../src/i18n";
@@ -64,12 +65,56 @@ describe("i18n Module", () => {
         };
 
         const idMsg = formatStatusNotification(payload, "id");
-        expect(idMsg).toContain("PESANAN BERHASIL DIKIRIM");
+        expect(idMsg).toContain("BUKTI TRANSAKSI");
+        expect(idMsg).toContain("BERHASIL (GIFT TERKIRIM)");
         expect(idMsg).toContain("Steve123");
 
         const enMsg = formatStatusNotification(payload, "en");
-        expect(enMsg).toContain("ORDER DELIVERED SUCCESSFULLY");
+        expect(enMsg).toContain("RECEIPT");
+        expect(enMsg).toContain("DELIVERED (GIFT SENT)");
         expect(enMsg).toContain("Steve123");
+    });
+
+    it("should format complete web-matching final receipt with pricing breakdown and WIB timestamp", () => {
+        const receipt = formatFinalReceipt(
+            {
+                orderId: "ORD-REC123",
+                platform: "web",
+                platformUserId: "web:628111222333",
+                gamertag: "Steve123",
+                itemName: "Hive+ Rank",
+                totalNominal: 79124,
+                voucherCode: "VIP10",
+                createdAt: "2026-12-21T10:00:00.000Z",
+                pricing: {
+                    officialTotalIdr: 120000,
+                    storePriceIdr: 90000,
+                    storeDiscountIdr: 30000,
+                    storeDiscountPercent: 25,
+                    voucherDiscountIdr: 11000,
+                    creditAppliedIdr: 0,
+                    uniqueCodeIdr: 124,
+                    totalPaidIdr: 79124,
+                    totalSavedIdr: 40876,
+                    totalSavedPercent: 34,
+                },
+                status: "SUCCESS",
+            },
+            "id"
+        );
+
+        expect(receipt.startsWith("```\n")).toBe(true);
+        expect(receipt).toContain("=== ZWUSH STORE — BUKTI TRANSAKSI ===");
+        expect(receipt).toContain("WIB");
+        expect(receipt).toContain("Item         : Hive+ Rank");
+        expect(receipt).toContain("Gamertag     : Steve123");
+        expect(receipt).toContain("WhatsApp     : 628111222333");
+        expect(receipt).toContain("Harga Hive   : Rp 120.000");
+        expect(receipt).toContain("Diskon Toko  : - Rp 30.000 (-25%)");
+        expect(receipt).toContain("Voucher (VIP10): - Rp 11.000");
+        expect(receipt).toContain("Kode Unik    : + Rp 124");
+        expect(receipt).toContain("Total Bayar  : Rp 79.124 (QRIS)");
+        expect(receipt).toContain("Total Hemat  : Rp 40.876 (34%)");
     });
 
     it("should format order status lookup text cleanly", () => {

@@ -35,10 +35,13 @@ describe("Webhook Server", () => {
         expect(json.success).toBe(true);
         expect(sentMessages.length).toBe(1);
         expect(sentMessages[0]?.jid).toBe("628999999999@s.whatsapp.net");
-        expect(sentMessages[0]?.text).toContain("BERHASIL DIKIRIM");
+        expect(sentMessages[0]?.text).toContain("BUKTI TRANSAKSI");
+        expect(sentMessages[0]?.text).toContain("BERHASIL (GIFT TERKIRIM)");
+        expect(sentMessages[0]?.text).toContain("ord_abc");
+        expect(sentMessages[0]?.text).toContain("628999999999");
     });
 
-    it("should send plain text status receipt on SUCCESS even when sender.sendButtons is provided", async () => {
+    it("should send plain text final receipt on SUCCESS even when sender.sendButtons is provided", async () => {
         const sentButtons: Array<{ jid: string; payload: any }> = [];
         const sentMessages: Array<{ jid: string; text: string }> = [];
         const mockSender = {
@@ -60,6 +63,7 @@ describe("Webhook Server", () => {
             platformUserId: "628999999999@s.whatsapp.net",
             gamertag: "Viosca",
             itemName: "Dragon Pet",
+            totalNominal: 35123,
             status: "SUCCESS" as const,
             message: "Gift delivered successfully"
         };
@@ -74,7 +78,10 @@ describe("Webhook Server", () => {
         expect(sentMessages.length).toBe(1);
         expect(sentButtons.length).toBe(0);
         expect(sentMessages[0]?.jid).toBe("628999999999@s.whatsapp.net");
-        expect(sentMessages[0]?.text).toContain("BERHASIL DIKIRIM");
+        expect(sentMessages[0]?.text.startsWith("```\n")).toBe(true);
+        expect(sentMessages[0]?.text).toContain("BUKTI TRANSAKSI");
+        expect(sentMessages[0]?.text).toContain("BERHASIL (GIFT TERKIRIM)");
+        expect(sentMessages[0]?.text).toContain("Total Bayar  : Rp 35.123 (QRIS)");
     });
 
     it("should notify customer when order has expired", async () => {
@@ -106,8 +113,9 @@ describe("Webhook Server", () => {
         expect(sentMessages[0]?.text).toContain("zwush.store");
     });
 
-    it("should notify buyer in plain text when status is QUEUED", async () => {
+    it("should NOT notify buyer when status is QUEUED or GIFTING while still updating adminLogger", async () => {
         const sentMessages: Array<{ jid: string; text: string }> = [];
+        const updateOrderStatusMock = mock(async () => {});
 
         const mockSender = {
             sendMessage: mock(async (jid: string, text: string) => {
@@ -116,16 +124,17 @@ describe("Webhook Server", () => {
         };
 
         const app = createWebhookApp({
-            sender: mockSender
+            sender: mockSender,
+            adminLogger: { updateOrderStatus: updateOrderStatusMock } as any,
         });
 
-        const res = await app.request("/webhook/order-update", {
+        const resQueued = await app.request("/webhook/order-update", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 orderId: "ord_paid",
-                platform: "whatsapp",
-                platformUserId: "628999@s.whatsapp.net",
+                platform: "web",
+                platformUserId: "web:628999999999",
                 gamertag: "Steve",
                 itemName: "Dragon Pet",
                 status: "QUEUED",
@@ -133,9 +142,26 @@ describe("Webhook Server", () => {
             })
         });
 
-        expect(res.status).toBe(200);
-        expect(sentMessages.length).toBe(1);
-        expect(sentMessages[0]?.text).toContain("PEMBAYARAN DIVERIFIKASI");
+        const resGifting = await app.request("/webhook/order-update", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                orderId: "ord_paid",
+                platform: "web",
+                platformUserId: "web:628999999999",
+                gamertag: "Steve",
+                itemName: "Dragon Pet",
+                status: "GIFTING",
+                message: "Gifting in progress"
+            })
+        });
+
+        expect(resQueued.status).toBe(200);
+        expect(((await resQueued.json()) as any).silent).toBe(true);
+        expect(resGifting.status).toBe(200);
+        expect(((await resGifting.json()) as any).silent).toBe(true);
+        expect(updateOrderStatusMock).toHaveBeenCalledTimes(2);
+        expect(sentMessages.length).toBe(0);
     });
 
     it("should notify admin group and send delay reassurance to buyer when status is INSUFFICIENT_TOKENS", async () => {
@@ -214,8 +240,9 @@ describe("Webhook Server", () => {
 
         expect(res.status).toBe(200);
         expect(sentMessages.length).toBe(1);
-        expect(sentMessages[0]?.text).toContain("ORDER DELIVERED SUCCESSFULLY");
-        expect(sentMessages[0]?.text).toContain("Mailbox / Gift Box");
+        expect(sentMessages[0]?.text).toContain("RECEIPT");
+        expect(sentMessages[0]?.text).toContain("DELIVERED (GIFT SENT)");
+        expect(sentMessages[0]?.text).toContain("Keep this Order ID to check order history.");
     });
 
     it("should send failure notice and Live Chat button on FAILED including player-not-found and web orders with WA number", async () => {
@@ -698,7 +725,24 @@ describe("Webhook Server", () => {
         expect(buyerTexts.length).toBe(0);
         expect(buyerButtons.length).toBe(0);
 
-        // 3. Web order with WhatsApp contact -> routes plain-text receipt to 628...@s.whatsapp.net
+        // 3. Web order with WhatsApp contact -> skips QUEUED & GIFTING, sends ONLY final receipt on SUCCESS
+        const rQueuedWa = await app.request("/webhook/order-update", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                orderId: "ORD-WEBWA1",
+                platform: "web",
+                platformUserId: "web:6281234567890",
+                gamertag: "WaSteve",
+                itemName: "Dino Hat",
+                totalNominal: 38123,
+                status: "QUEUED",
+                timestamp: Date.now(),
+            }),
+        });
+        expect(rQueuedWa.status).toBe(200);
+        expect(buyerTexts.length).toBe(0);
+
         const r4 = await app.request("/webhook/order-update", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -709,6 +753,24 @@ describe("Webhook Server", () => {
                 gamertag: "WaSteve",
                 itemName: "Dino Hat",
                 totalNominal: 38123,
+                originalPrice: 55000,
+                basePrice: 38000,
+                uniqueCode: 123,
+                voucherCode: "HEMAT10",
+                voucherDiscountNominal: 4000,
+                pricing: {
+                    officialTotalIdr: 55000,
+                    storePriceIdr: 42000,
+                    storeDiscountIdr: 13000,
+                    storeDiscountPercent: 24,
+                    voucherDiscountIdr: 4000,
+                    creditAppliedIdr: 0,
+                    uniqueCodeIdr: 123,
+                    totalPaidIdr: 38123,
+                    totalSavedIdr: 16877,
+                    totalSavedPercent: 31,
+                },
+                createdAt: "2026-12-21T10:15:00.000Z",
                 status: "SUCCESS",
                 timestamp: Date.now(),
             }),
@@ -716,7 +778,14 @@ describe("Webhook Server", () => {
         expect(r4.status).toBe(200);
         expect(buyerTexts.length).toBe(1);
         expect(buyerTexts[0]?.jid).toBe("6281234567890@s.whatsapp.net");
-        expect(buyerTexts[0]?.text).toContain("ORD-WEBWA1");
+        expect(buyerTexts[0]?.text).toContain("=== ZWUSH STORE — BUKTI TRANSAKSI ===");
+        expect(buyerTexts[0]?.text).toContain("Order ID     : ORD-WEBWA1");
+        expect(buyerTexts[0]?.text).toContain("WhatsApp     : 6281234567890");
+        expect(buyerTexts[0]?.text).toContain("Diskon Toko  : - Rp 13.000 (-24%)");
+        expect(buyerTexts[0]?.text).toContain("Voucher (HEMAT10): - Rp 4.000");
+        expect(buyerTexts[0]?.text).toContain("Kode Unik    : + Rp 123");
+        expect(buyerTexts[0]?.text).toContain("Total Bayar  : Rp 38.123 (QRIS)");
+        expect(buyerTexts[0]?.text).toContain("Total Hemat  : Rp 16.877 (31%)");
     });
 
     it("logs buyer refund requests to ZwushLogs via /webhook/refund-request and sends Selesai Refund button", async () => {

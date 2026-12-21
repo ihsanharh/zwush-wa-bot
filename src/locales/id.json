@@ -26,6 +26,21 @@
         "INELIGIBLE_UPGRADE": "❌ *UPGRADE DITOLAK OLEH THE HIVE!*\n\nPesanan *#{{orderId}}* (*{{itemName}}*) tidak dapat dikirim karena Gamertag *{{gamertag}}* terdeteksi belum memiliki rank Hive+ aktif di The Hive (dibutuhkan 22 token penuh).\n\nTenang kak, uang kakak 100% aman! 😊\n👉 Silakan klik tombol *Mulai Live Chat* di bawah jika ingin menambah selisih pembayaran untuk Full Ultimate Rank atau mengajukan refund penuh ya kak!",
         "DELAYED_PAYMENT": "⚠️ *PEMBAYARAN DITERIMA (MENUNGGU KONFIRMASI)*\n\nHalo kak! Pembayaran kamu untuk pesanan *#{{orderId}}* (*{{itemName}}*) telah kami terima 🎉\n\nNamun karena notifikasi transfer baru masuk setelah batas waktu QRIS, pesanan kakak saat ini sedang menunggu verifikasi admin untuk diproses pengirimannya.\n\nTenang kak, uang kakak 100% aman! Admin kami akan segera memproses pesanan kakak ya. 😊\n_Balas chat ini atau mulai Live Chat jika butuh bantuan admin._"
     },
+    "receipt": {
+        "header": "=== {{storeUpper}} — BUKTI TRANSAKSI ===",
+        "dateLabel": "Tanggal      : {{date}}",
+        "statusDone": "Status       : BERHASIL (GIFT TERKIRIM)",
+        "hivePrice": "Harga Hive   : {{amount}}",
+        "itemPrice": "Harga Item   : {{amount}}",
+        "storeDisc": "Diskon Toko  : - {{amount}} (-{{pct}}%)",
+        "voucherAppliedFallback": "Terpakai",
+        "credit": "Kredit Order : - {{amount}}",
+        "uniqueCode": "Kode Unik    : + {{amount}}",
+        "total": "Total Bayar  : {{amount}} (QRIS)",
+        "saved": "Total Hemat  : {{amount}} ({{pct}}%)",
+        "footer1": "Dikirim otomatis via in-game Gift The Hive.",
+        "footer2": "Simpan Order ID ini untuk cek riwayat."
+    },
     "support": {
         "activeLiveMsg": "✅ *MODE LIVE CHAT AKTIF* 👤💬\n\nKakak sekarang telah terhubung ke mode *Live Chat Admin*.\nPesan kakak selanjutnya akan langsung dibaca dan dibalas oleh admin kami secara manual melalui WhatsApp.\n\n⚠️ *Catatan:* Balasan otomatis bot dinonaktifkan sementara selama sesi live chat ini.\n\nSilakan ketik pertanyaan atau detail kendala yang kakak alami di bawah ini ya! Admin kami akan segera membalas 🙏",
         "cancelledNotice": "💡 Sesi live chat dibatalkan. Bot support kami telah aktif kembali ya kak 😊\nUntuk pembelian item The Hive silakan kunjungi *{{storeUrl}}*.",
