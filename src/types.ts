@@ -126,6 +126,8 @@ export interface AccountLoginStartResponse {
     verificationUri: string;
     userCode: string;
     fullUrl: string;
+    loginBrowserUrl?: string;
+    loginBrowserExpiresAt?: string;
     message?: string;
 }
 
