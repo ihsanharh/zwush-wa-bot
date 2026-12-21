@@ -75,6 +75,19 @@ export interface OrderRetryResponse {
     status: OrderStatus;
 }
 
+export interface OrderReceiptPricing {
+    officialTotalIdr?: number;
+    storePriceIdr?: number;
+    storeDiscountIdr?: number;
+    storeDiscountPercent?: number;
+    voucherDiscountIdr?: number;
+    creditAppliedIdr?: number;
+    uniqueCodeIdr?: number;
+    totalPaidIdr?: number;
+    totalSavedIdr?: number;
+    totalSavedPercent?: number;
+}
+
 export interface OrderNotificationPayload {
     orderId: string;
     platform: string;
@@ -88,6 +101,14 @@ export interface OrderNotificationPayload {
     silent?: boolean;
     paid?: boolean;
     skipRefundButton?: boolean;
+    createdAt?: string;
+    voucherCode?: string | null;
+    voucherDiscountNominal?: number;
+    originalPrice?: number;
+    basePrice?: number;
+    uniqueCode?: number;
+    creditAppliedNominal?: number;
+    pricing?: OrderReceiptPricing;
 }
 
 export interface VoucherValidationResponse {
