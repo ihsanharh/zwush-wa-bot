@@ -165,4 +165,32 @@ describe("Message Handler (Live Chat Support, ORD-* Lookup, Legacy Admin Fallbac
         expect(sentButtons.length).toBe(0);
         expect(sentLists.length).toBe(0);
     });
+
+    it("does not auto-reply with welcome template for web-generated support, refund, kendala, FAILED, or Minecoins messages", async () => {
+        const webTemplates = [
+            "Halo Admin Zwush Store, saya butuh bantuan / refund untuk pesanan yang sudah dibayar:\nOrder ID: ORD-ABC123\nGamertag: Steve123\nItem: Hive+ Rank",
+            "Hello Zwush Store Admin, I need help / refund for my paid order:\nOrder ID: ORD-ABC123\nGamertag: Steve123\nItem: Hive+ Rank",
+            "Halo Admin Zwush Store, saya ingin mengajukan *REFUND* untuk pesanan yang dibatalkan:\nOrder ID: ORD-REF01\nAlasan: Salah pilih item",
+            "Hello Zwush Store Admin, I want to request a *REFUND* for my cancelled order:\nOrder ID: ORD-REF02\nReason: Wrong item",
+            "Halo Admin Zwush Store, saya mengalami kendala pembayaran untuk pesanan:\nOrder ID: ORD-PAY99\nNominal: Rp 128.000",
+            "Hello Zwush Store Admin, I need help with payment for my order:\nOrder ID: ORD-PAY88",
+            "Halo Admin Zwush Store, pesanan saya berstatus FAILED:\nOrder ID: ORD-FAIL1\nGamertag: Steve123",
+            "Halo Admin Zwush Store, saya ingin pesan Top Up Minecoins:\nPaket: 1720 Minecoins\nHarga: Rp 125.000",
+            "Min mau refund dong\nOrder ID: ORD-EDIT1\nGamertag: Steve123",
+        ];
+
+        for (const msg of webTemplates) {
+            sentTexts = [];
+            sentButtons = [];
+            sentLists = [];
+            await handleIncomingMessage(customerJid, false, msg, ctx);
+            expect(sentTexts.length).toBe(0);
+            expect(sentButtons.length).toBe(0);
+            expect(sentLists.length).toBe(0);
+        }
+
+        // Normal casual greeting still triggers the welcome template
+        await handleIncomingMessage(customerJid, false, "Halo min, mau tanya dong", ctx);
+        expect(sentTexts.length + sentButtons.length).toBeGreaterThan(0);
+    });
 });
