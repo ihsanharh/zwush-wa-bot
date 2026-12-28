@@ -45,7 +45,8 @@
         "activeLiveMsg": "✅ *MODE LIVE CHAT AKTIF* 👤💬\n\nKakak sekarang telah terhubung ke mode *Live Chat Admin*.\nPesan kakak selanjutnya akan langsung dibaca dan dibalas oleh admin kami secara manual melalui WhatsApp.\n\n⚠️ *Catatan:* Balasan otomatis bot dinonaktifkan sementara selama sesi live chat ini.\n\nSilakan ketik pertanyaan atau detail kendala yang kakak alami di bawah ini ya! Admin kami akan segera membalas 🙏",
         "cancelledNotice": "💡 Sesi live chat dibatalkan. Bot support kami telah aktif kembali ya kak 😊\nUntuk pembelian item The Hive silakan kunjungi *{{storeUrl}}*.",
         "reasonGamertagNotFound": "Gamertag tidak ditemukan di The Hive setelah {{attempts}}x percobaan",
-        "reasonCustomerStarted": "Pelanggan memulai sesi Live Chat Support via tombol"
+        "reasonCustomerStarted": "Pelanggan memulai sesi Live Chat Support via tombol",
+        "reasonAdminManualReply": "Admin membalas chat secara manual dari WhatsApp (mode live chat silent)"
     },
     "admin": {
         "balanceSummary": "💰 *SALDO & STATUS BOT — {{storeUpper}}*\n\n🤖 *Status Bot The Hive:*\n• Status: *{{botStatus}}* ✅\n• Total Token Gift: *{{tokens}} Token* 🎁\n• Total Token Costume: *{{costumeTokens}} Token* 🦹\n{{accountsSection}}\n📊 *Ringkasan Penjualan Hari Ini:*\n• Pesanan Selesai: *{{todayCompleted}} Pesanan*\n• Total Omset: *{{todayRevenue}}*\n• Menunggu Pembayaran: *{{pendingPayment}} Pesanan*\n• Antrean Gifting: *{{giftingQueue}} Pesanan*\n• Tertahan Stok Token: *{{insufficientTokens}} Pesanan*\n• Diskon Toko Aktif: *{{discountPercent}}%*\n• Voucher Aktif: *{{activeVouchers}} Kode*\n\n💡 _Klik *👥 Akun Gifting* untuk refresh saldo per akun atau *Sync Katalog* untuk menyinkronkan katalog item._",
@@ -103,6 +104,7 @@
         "buyerCompletedNotice": "🎉 *PESANAN BERHASIL DIKIRIM!* ✨\n\n📦 Item: *{{itemName}}*\n👤 Gamertag: *{{gamertag}}*\n🆔 Order ID: #{{orderId}}\n\nPesanan telah berhasil diselesaikan oleh Admin! Item sudah meluncur ke The Hive Bedrock kakak.\nMakasih banyak udah belanja di {{storeUpper}} kak! Selamat seru-seruan! 🎮✨",
         "solvedBuyerClosing": "✅ *SESI BANTUAN SELESAI*\n\nAdmin telah menyelesaikan sesi live support. Bot support kami sekarang telah aktif kembali! ✨\n\nJika masih butuh bantuan atau ingin cek status pesanan, kirim pesan kapan saja ya kak 😊",
         "ticketSolvedSummary": "✅ *TIKET LIVE CHAT DISELESAIKAN*\n• Pelanggan: *+{{phone}}*\n• Ditangani oleh: {{senderTag}}\n• Status: *Bot Aktif Kembali ✅*",
+        "ticketSolvedSummarySilent": "✅ *TIKET LIVE CHAT DISELESAIKAN (SILENT)*\n• Pelanggan: *+{{phone}}*\n• Ditangani oleh: {{senderTag}}\n• Status: *Bot Aktif Kembali ✅* _(tanpa notifikasi ke pelanggan)_",
         "ticketSolvedNotFound": "⚠️ Tidak ditemukan sesi live chat aktif untuk *{{target}}*.",
         "accountsHeader": "👥 *AKUN GIFTING — {{storeUpper}}*\n\n• Total Token Aktif: *{{totalTokens}} Token* ({{totalCostumeTokens}} Costume)\n• Jumlah Akun: *{{count}} akun*\n\n",
         "accountsEmpty": "_Belum ada akun gifting terdaftar. Klik [➕ Tambah Akun] untuk login akun Microsoft baru._",

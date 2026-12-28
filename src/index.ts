@@ -21,6 +21,7 @@ import {
 } from "./utils/messageUtils";
 import { computeReconnectDelayMs, MAX_RECONNECT_ATTEMPTS, shouldScheduleReconnect } from "./utils/connectionPolicy";
 import { AdminGroupLogger } from "./handlers/adminLogger";
+import { BotSentMessageTracker } from "./utils/botSentTracker";
 
 console.log(`⚡ Starting ${config.STORE_NAME} WhatsApp Bot...`);
 
@@ -60,6 +61,11 @@ const client = new WaClient(
 );
 const coreClient = new CoreClient(config.CORE_API_URL);
 const stateManager = new StateManager();
+const botSentTracker = new BotSentMessageTracker();
+
+async function sendAsBot(jid: string, content: any, options?: any): Promise<any> {
+    return await botSentTracker.trackSend(jid, () => client.message.send(jid, content, options));
+}
 
 // Migrate/sync any locally cached user preferences to zwush-core database in background
 (async () => {
@@ -87,12 +93,12 @@ const adminLogger = new AdminGroupLogger(
     },
     {
         async sendMessage(jid: string, content: any, options?: any) {
-            return await client.message.send(jid, content, options);
+            return await sendAsBot(jid, content, options);
         },
         async editMessage(jid: string, key: any, newText: string) {
             const editKey = key?.id ? key : { id: key, remoteJid: jid, fromMe: true };
             console.log(`[Admin Logger] Editing message in ${jid} (id: ${editKey.id})`);
-            return await client.message.send(jid, newText, { editKey });
+            return await sendAsBot(jid, newText, { editKey });
         },
         async getGroupParticipants(jid: string) {
             try {
@@ -134,10 +140,13 @@ const botContext: BotContext = {
     set botLid(val: string | undefined) {
         cachedBotLid = val;
     },
+    isBotSentMessage(messageId: string | undefined, remoteJid: string) {
+        return botSentTracker.isBotSent(messageId, remoteJid);
+    },
     async sendText(jid: string, text: string, mentions?: string[]) {
         console.log(`[WhatsApp Sending Text to ${jid}]:\n${text.slice(0, 100)}...`);
         if (mentions && mentions.length > 0) {
-            await client.message.send(jid, {
+            await sendAsBot(jid, {
                 type: "text",
                 text,
                 contextInfo: {
@@ -145,12 +154,12 @@ const botContext: BotContext = {
                 }
             });
         } else {
-            await client.message.send(jid, text);
+            await sendAsBot(jid, text);
         }
     },
     async sendImage(jid: string, buffer: Buffer, caption: string = "") {
         console.log(`[WhatsApp Sending Image to ${jid}]:\n${caption ? caption.slice(0, 100) + "..." : "(no caption)"}`);
-        return await client.message.send(jid, {
+        return await sendAsBot(jid, {
             type: "image",
             media: buffer,
             mimetype: "image/png",
@@ -159,7 +168,7 @@ const botContext: BotContext = {
     },
     async sendPoll(jid: string, title: string, options: string[]) {
         console.log(`[WhatsApp Sending Poll to ${jid}]: ${title}`);
-        await client.message.send(jid, {
+        await sendAsBot(jid, {
             type: "poll",
             name: title,
             options,
@@ -171,7 +180,7 @@ const botContext: BotContext = {
         if (!isPrivateChat(jid)) {
             throw new Error(`List messages are not supported by WhatsApp server in groups (error 479) for ${jid}`);
         }
-        return await client.message.send(jid, payload);
+        return await sendAsBot(jid, payload);
     },
     async sendButtons(
         jid: string,
@@ -215,7 +224,7 @@ const botContext: BotContext = {
             sendContent.buttonsMessage = payload.buttonsMessage;
         }
 
-        return await client.message.send(jid, sendContent);
+        return await sendAsBot(jid, sendContent);
     },
     async uploadMedia(buffer: Buffer, mimetype: string = "image/png") {
         return await client.message.upload(buffer, {
@@ -435,9 +444,30 @@ client.on("message", async (event) => {
                   }
               }
             : undefined;
+        const messageId = event.key?.id ?? undefined;
+        const rawMsg = event.message as Record<string, any> | undefined;
+        const hasMedia = Boolean(
+            incomingImage ||
+                rawMsg?.videoMessage ||
+                rawMsg?.audioMessage ||
+                rawMsg?.documentMessage ||
+                rawMsg?.stickerMessage
+        );
         console.log(`[WhatsApp Message Event] from: ${remoteJid}, participant: ${participant}, fromMe: ${fromMe}, text: "${text}"${quotedId ? `, quotedId: ${quotedId}` : ""}${incomingImage ? `, image: ${incomingImage.mimetype}` : ""}`);
 
-        await handleIncomingMessage(remoteJid, fromMe, text, botContext, participant, tsSec, quotedId, mentionedJids, incomingImage);
+        await handleIncomingMessage(
+            remoteJid,
+            fromMe,
+            text,
+            botContext,
+            participant,
+            tsSec,
+            quotedId,
+            mentionedJids,
+            incomingImage,
+            messageId,
+            hasMedia
+        );
     } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : String(err);
         console.error("[Message Event Error]:", msg);
@@ -448,7 +478,7 @@ client.on("message", async (event) => {
 const webhookSender: BotMessageSender = {
     async sendMessage(jid: string, text: string) {
         console.log(`[WhatsApp Sending Text to ${jid}]:\n${text.slice(0, 100)}...`);
-        await client.message.send(jid, text);
+        await sendAsBot(jid, text);
     },
     async sendButtons(jid: string, payload: any) {
         return await botContext.sendButtons!(jid, payload);

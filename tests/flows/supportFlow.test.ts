@@ -148,4 +148,121 @@ describe("Customer Support & Live Chat Flow", () => {
         expect(sentTexts[0]?.text).toContain("PEMELIHARAAN");
         expect(adminGroupMessages.length).toBe(0);
     });
+
+    it("should silently activate LIVE_CHAT on manual admin reply, notify only Admin Group, and stay silent to customer when Solved", async () => {
+        // Admin opens bot's WhatsApp and manually replies to customer
+        await handleIncomingMessage(
+            customerJid,
+            true,
+            "Halo kak, sebentar ya saya cek dulu",
+            ctx,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            "manual-msg-1",
+            false
+        );
+
+        expect(state.getSession(customerJid).step).toBe("LIVE_CHAT");
+        expect(state.getSession(customerJid).liveChatSilent).toBe(true);
+        // Zero messages sent to customer
+        expect(sentTexts.length).toBe(0);
+        expect(sentButtons.length).toBe(0);
+        // Admin Group notified once with alert + Solved button
+        expect(adminGroupMessages.length).toBe(2);
+        expect(adminGroupMessages[0]?.jid).toBe(adminGroupJid);
+        expect(adminGroupMessages[1]?.jid).toBe(adminGroupJid);
+
+        // Admin sends another manual message -> should NOT spam Admin Group again
+        await handleIncomingMessage(customerJid, true, "Sudah saya proses ya kak", ctx, undefined, undefined, undefined, undefined, undefined, "manual-msg-2", false);
+        expect(adminGroupMessages.length).toBe(2);
+
+        // Customer replies while silent livechat is active -> bot stays silent
+        await handleIncomingMessage(customerJid, false, "Oke siap kak makasih", ctx);
+        expect(sentTexts.length).toBe(0);
+        expect(sentButtons.length).toBe(0);
+
+        // Admin taps Solved in Admin Group -> customer receives NO closing message, only Admin Group gets summary
+        await handleIncomingMessage(
+            adminGroupJid,
+            false,
+            `btn_admin_solved_${customerJid}`,
+            ctx,
+            adminUser
+        );
+        expect(state.getSession(customerJid).step).toBe("IDLE");
+        expect(state.getSession(customerJid).liveChatSilent).toBeUndefined();
+        expect(sentTexts.some((m) => m.jid === customerJid)).toBe(false);
+        expect(sentTexts.some((m) => m.jid === adminGroupJid && m.text.includes("SILENT"))).toBe(true);
+
+        // After solved, customer messages again -> bot resumes normal auto-reply
+        sentButtons = [];
+        state.setLastGreetingAt(customerJid, 0);
+        await handleIncomingMessage(customerJid, false, "Halo mau tanya lagi", ctx);
+        expect(sentButtons.length).toBe(1);
+    });
+
+    it("should also activate silent LIVE_CHAT when admin manually sends a media-only message without caption", async () => {
+        await handleIncomingMessage(
+            customerJid,
+            true,
+            "",
+            ctx,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            "manual-img-1",
+            true
+        );
+
+        expect(state.getSession(customerJid).step).toBe("LIVE_CHAT");
+        expect(state.getSession(customerJid).liveChatSilent).toBe(true);
+        expect(sentTexts.length).toBe(0);
+        expect(adminGroupMessages.length).toBe(2);
+    });
+
+    it("should ignore bot-sent outgoing echoes and admin self-chat messages", async () => {
+        const { BotSentMessageTracker } = await import("../../src/utils/botSentTracker");
+        const tracker = new BotSentMessageTracker();
+        ctx.isBotSentMessage = (id, jid) => tracker.isBotSent(id, jid);
+
+        // Track a bot-sent message returning { id }
+        await tracker.trackSend(customerJid, async () => ({ id: "bot-echo-1" }));
+
+        // Echo arrives -> must NOT activate live chat
+        await handleIncomingMessage(customerJid, true, "Selamat datang di Zwush Store", ctx, undefined, undefined, undefined, undefined, undefined, "bot-echo-1", false);
+        expect(state.getSession(customerJid).step).toBe("IDLE");
+        expect(adminGroupMessages.length).toBe(0);
+
+        // In-flight race condition: echo arrives BEFORE send promise resolves
+        let releaseSend!: () => void;
+        const pendingSend = tracker.trackSend(customerJid, () => new Promise<{ id: string }>((resolve) => {
+            releaseSend = () => resolve({ id: "bot-echo-2" });
+        }));
+        await handleIncomingMessage(customerJid, true, "Bot reply in flight", ctx, undefined, undefined, undefined, undefined, undefined, "bot-echo-2", false);
+        releaseSend();
+        await pendingSend;
+        expect(state.getSession(customerJid).step).toBe("IDLE");
+        expect(adminGroupMessages.length).toBe(0);
+
+        // Fallback when transport omits message ID: 1st echo ignored, next manual message triggers silent livechat
+        await tracker.trackSend(customerJid, async () => undefined);
+        await handleIncomingMessage(customerJid, true, "Bot msg without id", ctx, undefined, undefined, undefined, undefined, undefined, undefined, false);
+        expect(state.getSession(customerJid).step).toBe("IDLE");
+
+        // Self-chat to bot's own JID (even with :device suffix) -> ignored
+        await handleIncomingMessage("628222222222:14@s.whatsapp.net", true, "Catatan pribadi", ctx, undefined, undefined, undefined, undefined, undefined, "self-1", false);
+        expect(state.getSession("628222222222:14@s.whatsapp.net").step).toBe("IDLE");
+        expect(adminGroupMessages.length).toBe(0);
+
+        // Genuine manual admin reply right after -> activates silent livechat immediately
+        await handleIncomingMessage(customerJid, true, "Halo kak ini admin langsung", ctx, undefined, undefined, undefined, undefined, undefined, "real-manual-1", false);
+        expect(state.getSession(customerJid).step).toBe("LIVE_CHAT");
+        expect(state.getSession(customerJid).liveChatSilent).toBe(true);
+        expect(adminGroupMessages.length).toBe(2);
+    });
 });

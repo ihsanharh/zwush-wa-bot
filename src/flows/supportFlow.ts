@@ -23,7 +23,7 @@ export async function startUserLiveChat(
 ): Promise<void> {
     const session = ctx.state.getSession(remoteJid);
     const targetOrderId = orderId || session.pendingSupportOrderId;
-    ctx.state.startLiveChat(remoteJid, targetOrderId);
+    ctx.state.startLiveChat(remoteJid, targetOrderId, { silent: false });
 
     const activeLiveMsg = t("support.activeLiveMsg", userLang, { store: config.STORE_NAME });
     await ctx.sendText(remoteJid, activeLiveMsg);
@@ -33,6 +33,28 @@ export async function startUserLiveChat(
             orderId: targetOrderId,
             platformUserId: effectiveSender || remoteJid,
             reason: reason || t("support.reasonCustomerStarted", userLang)
+        });
+    }
+}
+
+/**
+ * Activates LIVE_CHAT silently when an admin replies manually from the bot's WhatsApp.
+ * Sends NO message to the customer; only notifies the Admin Group with the Solved button.
+ */
+export async function startSilentAdminLiveChat(
+    remoteJid: string,
+    ctx: BotContext,
+    orderId?: string
+): Promise<void> {
+    const session = ctx.state.getSession(remoteJid);
+    const targetOrderId = orderId || session.pendingSupportOrderId;
+    ctx.state.startLiveChat(remoteJid, targetOrderId, { silent: true });
+
+    if (ctx.adminLogger) {
+        await ctx.adminLogger.notifySupportRequest({
+            orderId: targetOrderId,
+            platformUserId: remoteJid,
+            reason: t("support.reasonAdminManualReply", "id")
         });
     }
 }
@@ -124,20 +146,24 @@ export async function resolveSupportTicket(
     }
 
     const targetJid = matched.jid;
+    const wasSilent = Boolean(matched.session.liveChatSilent);
     ctx.state.endLiveChat(targetJid);
 
-    const targetLang = ctx.state.getLanguage(targetJid);
-    const buyerClosing = t("admin.solvedBuyerClosing", targetLang, { store: config.STORE_NAME });
-    try {
-        await ctx.sendText(targetJid, buyerClosing);
-    } catch (err) {
-        console.warn(`[supportFlow] Failed to send closing text to ${targetJid}:`, err);
+    if (!wasSilent) {
+        const targetLang = ctx.state.getLanguage(targetJid);
+        const buyerClosing = t("admin.solvedBuyerClosing", targetLang, { store: config.STORE_NAME });
+        try {
+            await ctx.sendText(targetJid, buyerClosing);
+        } catch (err) {
+            console.warn(`[supportFlow] Failed to send closing text to ${targetJid}:`, err);
+        }
     }
 
     const cleanPhone = extractPhoneNumber(targetJid);
+    const summaryKey = wasSilent ? "admin.ticketSolvedSummarySilent" : "admin.ticketSolvedSummary";
     await ctx.sendText(
         remoteJid,
-        t("admin.ticketSolvedSummary", "id", { phone: cleanPhone, senderTag }),
+        t(summaryKey, "id", { phone: cleanPhone, senderTag }),
         mentions
     );
     return true;

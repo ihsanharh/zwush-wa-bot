@@ -45,7 +45,8 @@
         "activeLiveMsg": "✅ *LIVE CHAT MODE ACTIVE* 👤💬\n\nYou are now connected to *Admin Live Chat* mode.\nOur human admin will reply directly to your messages in this WhatsApp chat as soon as possible.\n\n⚠️ *Note:* Automated bot replies are paused during this live chat session.\n\nPlease send your questions or order details below! 🙏",
         "cancelledNotice": "💡 Live chat cancelled. Our automated support bot is active again 😊\nTo purchase The Hive items, please visit *{{storeUrl}}*.",
         "reasonGamertagNotFound": "Gamertag not found on The Hive after {{attempts}} attempts",
-        "reasonCustomerStarted": "Customer started Live Chat Support session via button"
+        "reasonCustomerStarted": "Customer started Live Chat Support session via button",
+        "reasonAdminManualReply": "Admin replied manually from WhatsApp (silent live chat mode)"
     },
     "admin": {
         "balanceSummary": "💰 *BOT BALANCE & STORE STATUS — {{storeUpper}}*\n\n🤖 *The Hive Bot Status:*\n• Status: *{{botStatus}}* ✅\n• Total Gift Tokens: *{{tokens}} Token(s)* 🎁\n• Total Costume Tokens: *{{costumeTokens}} Token(s)* 🦹\n{{accountsSection}}\n📊 *Today's Sales Summary:*\n• Completed Orders: *{{todayCompleted}} Orders*\n• Total Revenue: *{{todayRevenue}}*\n• Pending Payment: *{{pendingPayment}} Orders*\n• Gifting Queue: *{{giftingQueue}} Orders*\n• Token Deficit (Stuck): *{{insufficientTokens}} Orders*\n• Active Store Discount: *{{discountPercent}}%*\n• Active Vouchers: *{{activeVouchers}} Codes*\n\n💡 _Tap *👥 Gift Accounts* to refresh per-account balances or *Sync Catalog* to refresh catalog items._",
@@ -103,6 +104,7 @@
         "buyerCompletedNotice": "🎉 *ORDER DELIVERED SUCCESSFULLY!* ✨\n\n📦 Item: *{{itemName}}*\n👤 Gamertag: *{{gamertag}}*\n🆔 Order ID: #{{orderId}}\n\nOrder has been successfully completed by Admin! Item is now available in The Hive Bedrock.\nThank you for shopping with {{storeUpper}}! Enjoy! 🎮✨",
         "solvedBuyerClosing": "✅ *SUPPORT SESSION RESOLVED*\n\nAdmin has resolved this live support session. Our automated support bot is now active again! ✨\n\nSend us a message anytime if you need help or want to check an order status 😊",
         "ticketSolvedSummary": "✅ *LIVE CHAT TICKET SOLVED*\n• Customer: *+{{phone}}*\n• Handled by: {{senderTag}}\n• Status: *Bot Active Again ✅*",
+        "ticketSolvedSummarySilent": "✅ *LIVE CHAT TICKET SOLVED (SILENT)*\n• Customer: *+{{phone}}*\n• Handled by: {{senderTag}}\n• Status: *Bot Active Again ✅* _(no notification sent to customer)_",
         "ticketSolvedNotFound": "⚠️ No active live chat session found for *{{target}}*.",
         "accountsHeader": "👥 *GIFTING ACCOUNTS — {{storeUpper}}*\n\n• Total Active Tokens: *{{totalTokens}} Token(s)* ({{totalCostumeTokens}} Costume)\n• Total Accounts: *{{count}} account(s)*\n\n",
         "accountsEmpty": "_No gifting accounts registered yet. Tap [➕ Add Account] to sign in a new Microsoft account._",

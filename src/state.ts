@@ -49,6 +49,7 @@ export interface UserSession {
     language?: Language;
     lastUpdated: number;
     liveChatOrderId?: string;
+    liveChatSilent?: boolean;
     pendingSupportOrderId?: string;
     lastGreetingAt?: number;
 }
@@ -316,10 +317,11 @@ export class StateManager {
     /**
      * Puts user session into LIVE_CHAT mode.
      */
-    startLiveChat(jid: string, orderId?: string): void {
+    startLiveChat(jid: string, orderId?: string, options?: { silent?: boolean }): void {
         const session = this.getSession(jid);
         session.step = "LIVE_CHAT";
         session.liveChatOrderId = orderId || session.pendingSupportOrderId;
+        session.liveChatSilent = Boolean(options?.silent);
         session.pendingSupportOrderId = undefined;
         session.lastUpdated = Date.now();
     }
@@ -332,6 +334,7 @@ export class StateManager {
         if (session) {
             session.step = "IDLE";
             session.liveChatOrderId = undefined;
+            session.liveChatSilent = undefined;
             session.pendingSupportOrderId = undefined;
             session.lastUpdated = Date.now();
         }

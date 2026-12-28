@@ -21,12 +21,37 @@ import {
     isAwaitingSupportConfirmation,
     handleSupportConfirmation,
     startUserLiveChat,
+    startSilentAdminLiveChat,
     resolveSupportTicket
 } from "../flows/supportFlow";
 import type { IncomingImageAttachment } from "../types";
 import { buildWelcomeButtons } from "../utils/interactiveBuilders";
 
 const LEGACY_ADMIN_REDIRECT_TEXT = "Admin controls moved to https://dash-ihfeuba.zwush.store";
+
+function normalizeUserJid(jid?: string): string {
+    if (!jid) return "";
+    return jid.trim().toLowerCase().replace(/:[0-9]+(?=@)/, "");
+}
+
+function isSelfChatJid(remoteJid: string, botJid?: string, botLid?: string): boolean {
+    const cleanRemote = normalizeUserJid(remoteJid);
+    if (!cleanRemote) return false;
+    const cleanBot = normalizeUserJid(botJid);
+    const cleanLid = normalizeUserJid(botLid);
+    return (Boolean(cleanBot) && cleanRemote === cleanBot) || (Boolean(cleanLid) && cleanRemote === cleanLid);
+}
+
+function hasMediaPayload(message: any): boolean {
+    if (!message || typeof message !== "object") return false;
+    return Boolean(
+        message.imageMessage ||
+            message.videoMessage ||
+            message.audioMessage ||
+            message.documentMessage ||
+            message.stickerMessage
+    );
+}
 
 function isSupportSolvedAction(trimmed: string): boolean {
     return trimmed.startsWith("btn_admin_solved_") || trimmed.startsWith("admin_solved_");
@@ -65,6 +90,7 @@ export interface BotContext {
     adminLogger?: AdminGroupLogger;
     botJid?: string;
     botLid?: string;
+    isBotSentMessage?: (messageId: string | undefined, remoteJid: string) => boolean;
     sendText(jid: string, text: string, mentions?: string[]): Promise<void>;
     sendImage(jid: string, buffer: Buffer, caption?: string): Promise<any>;
     sendPoll?(jid: string, title: string, options: string[]): Promise<void>;
@@ -90,13 +116,17 @@ export async function handleIncomingMessage(
     _timestampSeconds?: number,
     _quotedMessageId?: string,
     _mentionedJidsList?: string[],
-    _incomingImage?: IncomingImageAttachment
+    incomingImage?: IncomingImageAttachment,
+    incomingMessageId?: string,
+    incomingHasMedia?: boolean
 ): Promise<void> {
     let remoteJid: string | undefined;
     let fromMe = false;
     let text = "";
     let context: BotContext;
     let part = participant;
+    let messageId = incomingMessageId;
+    let hasMedia = Boolean(incomingHasMedia || incomingImage);
 
     if (typeof remoteJidOrEvent === "string") {
         remoteJid = remoteJidOrEvent;
@@ -112,12 +142,14 @@ export async function handleIncomingMessage(
         remoteJid = ev?.key?.remoteJid;
         fromMe = Boolean(ev?.key?.fromMe);
         part = ev?.key?.participant || ev?.participant;
+        messageId = ev?.key?.id ?? messageId;
         text = extractMessageText(ev?.message) || "";
+        hasMedia = hasMedia || hasMediaPayload(ev?.message);
         context = fromMeOrCtx as BotContext;
     }
 
     if (!remoteJid || !context) return;
-    if (!text || !text.trim()) return;
+    if ((!text || !text.trim()) && !(fromMe && hasMedia)) return;
 
     const userKey = remoteJid.endsWith("@g.us")
         ? `${remoteJid}:${part || remoteJid}`
@@ -129,7 +161,9 @@ export async function handleIncomingMessage(
             fromMe,
             text,
             context,
-            part
+            part,
+            messageId,
+            hasMedia
         )
     );
 }
@@ -139,7 +173,9 @@ async function handleIncomingMessageInternal(
     fromMe: boolean,
     bodyText: string,
     ctx: BotContext,
-    participant?: string
+    participant?: string,
+    messageId?: string,
+    hasMedia?: boolean
 ): Promise<void> {
     const isGroup = remoteJid.endsWith("@g.us");
     if (!isPrivateChat(remoteJid) && !isGroup) {
@@ -147,7 +183,7 @@ async function handleIncomingMessageInternal(
     }
 
     const trimmed = bodyText.trim();
-    if (!trimmed) return;
+    if (!trimmed && !(fromMe && hasMedia)) return;
 
     const effectiveSender = isGroup ? (participant || remoteJid) : remoteJid;
 
@@ -214,6 +250,21 @@ async function handleIncomingMessageInternal(
     }
 
     // 2. Private 1:1 Support Chat Routing
+    // Outgoing message from bot's WhatsApp account: ignore bot echoes & self-chat,
+    // otherwise treat as manual admin reply -> silently activate LIVE_CHAT & notify Admin Group only.
+    if (fromMe) {
+        if (ctx.isBotSentMessage?.(messageId, remoteJid)) {
+            return;
+        }
+        if (isSelfChatJid(remoteJid, ctx.botJid, ctx.botLid)) {
+            return;
+        }
+        if (!isLiveChatActive(remoteJid, ctx)) {
+            await startSilentAdminLiveChat(remoteJid, ctx);
+        }
+        return;
+    }
+
     // Direct Live Chat button click
     if (
         trimmed === "btn_start_livechat" ||
@@ -240,11 +291,6 @@ async function handleIncomingMessageInternal(
     // Awaiting support confirmation prompt (backwards-compatible safety)
     if (isAwaitingSupportConfirmation(remoteJid, ctx)) {
         await handleSupportConfirmation(remoteJid, trimmed, ctx, userLang, effectiveSender);
-        return;
-    }
-
-    // Prevent bot self-reply loops in private chat
-    if (fromMe) {
         return;
     }
 
